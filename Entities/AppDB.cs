@@ -31,7 +31,7 @@ public class AppDB : IdentityDbContext
         builder.Entity<FingerprintEntity>().HasIndex(f=>f.Token);
 
         builder.Entity<MusicEntity>()
-            .HasOne<AlbumEntity>()
+            .HasOne(m => m.Album)
             .WithMany()
             .HasForeignKey(m => m.AlbumId);
 
