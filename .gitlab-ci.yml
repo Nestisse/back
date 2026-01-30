@@ -1,0 +1,9 @@
+stages:
+  - 🏗️ build
+
+build_job:
+  stage: 🏗️ build
+  image: mcr.microsoft.com/dotnet/sdk:10.0
+  script:
+    - dotnet restore
+    - dotnet build --no-restore --configuration Release
