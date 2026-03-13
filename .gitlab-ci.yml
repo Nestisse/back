@@ -1,6 +1,7 @@
 stages:
   - 🏗️ build
   - 🔖 docker_hub
+  - 🚀 deploy
 
 build_job:
   stage: 🏗️ build
@@ -24,3 +25,13 @@ add_to_hub:
     - echo "🚀 Push image to the hub"
     - docker push $IMAGE_NAME:latest
   when: manual
+
+deploy:
+  stage: 🚀 deploy
+  image: "$IMAGE_NAME:latest"
+  script:
+    - echo "🚀 Deploying app to production"
+    - docker compose up -d
+  when: manual
+  depends_on:
+    - add_to_hub
