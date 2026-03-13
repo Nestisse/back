@@ -1,0 +1,13 @@
+version: "3.9"
+
+services:
+  shazzamaleykum_backend:
+    container_name: shazzamaleykum
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: docker.isima.fr/clchieu/backend:latest
+    ports:
+      - "8080:80"
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Production"
