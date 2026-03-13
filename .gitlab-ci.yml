@@ -1,5 +1,6 @@
 stages:
   - 🏗️ build
+  - 🔖 docker_hub
 
 build_job:
   stage: 🏗️ build
@@ -7,3 +8,19 @@ build_job:
   script:
     - dotnet restore
     - dotnet build --no-restore --configuration Release
+
+add_to_hub:
+  stage: 🔖 docker_hub
+  image: alpine:latest
+  variables:
+    IMAGE_NAME: "$IMAGE_NAME"
+  before_script:
+    - docker login docker.isima.fr -u "$ISIMA_DOCKER_USER" --password-stdin <<< "$ISIMA_DOCKER_PASSWORD"
+  script:
+    - echo "📦 Packaging app with Docker"
+    - docker compose build
+    - echo "🔖 Image created :"
+    - docker image ls
+    - echo "🚀 Push image to the hub"
+    - docker push $IMAGE_NAME:latest
+  when: manual
