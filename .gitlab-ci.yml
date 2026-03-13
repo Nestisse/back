@@ -33,5 +33,3 @@ deploy:
     - echo "🚀 Deploying app to production"
     - docker compose up -d
   when: manual
-  depends_on:
-    - add_to_hub
