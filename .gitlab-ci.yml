@@ -15,6 +15,10 @@ variables:
       }
     }
 
+default:
+  tags:
+    - debian-hugo-vps-runner
+
 build_job:
   stage: 🏗️ build
   image: mcr.microsoft.com/dotnet/sdk:10.0
