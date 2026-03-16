@@ -20,9 +20,9 @@ test_job:
   artifacts:
     when: always
     paths:
-      - **/TestResults.trx
+      - "**/TestResults.trx"
     reports:
-      junit: **/TestResults.trx
+      junit: "**/TestResults.trx"
 
 add_to_hub:
   stage: 🔖 docker_hub
