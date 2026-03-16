@@ -50,10 +50,10 @@ add_to_hub:
 
   script:
     - echo "📦 Packaging app with Docker"
-    - docker compose build -t $HARBOR_HOST/$HARBOR_PROJECT/backend:$CI_COMMIT_SHA api/
+    - docker compose build
     - echo "🔖 Image created :"
     - docker image ls
-    - docker tag $HARBOR_HOST/$HARBOR_PROJECT/backend:$CI_COMMIT_SHA $HARBOR_HOST/$HARBOR_PROJECT/backend:latest
+    - docker tag $HARBOR_HOST/$HARBOR_PROJECT/backend:latest $HARBOR_HOST/$HARBOR_PROJECT/backend:$CI_COMMIT_SHA
     - echo "🚀 Push image to the hub"
     - docker push $HARBOR_HOST/$HARBOR_PROJECT/backend:$CI_COMMIT_SHA
     - docker push $HARBOR_HOST/$HARBOR_PROJECT/backend:latest

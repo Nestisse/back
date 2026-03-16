@@ -1,5 +1,3 @@
-version: "3.9"
-
 services:
   shazzamaleykum_backend:
     container_name: shazzamaleykum
