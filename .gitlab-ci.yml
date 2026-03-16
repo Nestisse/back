@@ -36,6 +36,7 @@ test_job:
       junit: "**/TestResults.trx"
 
 add_to_hub:
+  stage: 🔖 docker_hub
   image: docker:24-dind
   services:
     - docker:24-dind
