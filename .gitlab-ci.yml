@@ -63,5 +63,5 @@ deploy:
   image: "$IMAGE_NAME:latest"
   script:
     - echo "🚀 Deploying app to production"
-    - echo "TODO: Add deployment here with a webhook"
+    - echo "TODO Add deployment here with a webhook"
   when: manual
