@@ -53,6 +53,7 @@ add_to_hub:
     - echo $HARBOR_PASSWORD | docker login $HARBOR_HOST -u $HARBOR_USERNAME --password-stdin
 
   script:
+    - docker info
     - echo "📦 Packaging app with Docker"
     - docker compose build
     - echo "🔖 Image created :"
@@ -65,6 +66,7 @@ add_to_hub:
   after_script:
     - docker logout $HARBOR_HOST
   when: manual
+  privileged: true
 
 deploy:
   stage: 🚀 deploy
