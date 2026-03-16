@@ -4,6 +4,17 @@ stages:
   - 🔖 docker_hub
   - 🚀 deploy
 
+variables:
+  DOCKER_AUTH_CONFIG: |
+  {
+    "auths": {
+      "$HARBOR_HOST": {
+        "username": "$HARBOR_USERNAME",
+        "password": "$HARBOR_PASSWORD"
+      }
+    }
+  }
+
 build_job:
   stage: 🏗️ build
   image: mcr.microsoft.com/dotnet/sdk:10.0
@@ -25,19 +36,25 @@ test_job:
       junit: "**/TestResults.trx"
 
 add_to_hub:
-  stage: 🔖 docker_hub
-  image: alpine:latest
-  variables:
-    IMAGE_NAME: "$IMAGE_NAME"
+  image: docker:24-dind
+  services:
+    - docker:24-dind
+
   before_script:
-    - docker login docker.isima.fr -u "$ISIMA_DOCKER_USER" --password-stdin <<< "$ISIMA_DOCKER_PASSWORD"
+    - echo $HARBOR_PASSWORD | docker login $HARBOR_HOST -u $HARBOR_USERNAME --password-stdin
+
   script:
     - echo "📦 Packaging app with Docker"
-    - docker compose build
+    - docker compose build -t $HARBOR_HOST/$HARBOR_PROJECT/backend:$CI_COMMIT_SHA api/
     - echo "🔖 Image created :"
     - docker image ls
+    - docker tag $HARBOR_HOST/$HARBOR_PROJECT/backend:$CI_COMMIT_SHA $HARBOR_HOST/$HARBOR_PROJECT/backend:latest
     - echo "🚀 Push image to the hub"
-    - docker push $IMAGE_NAME:latest
+    - docker push $HARBOR_HOST/$HARBOR_PROJECT/backend:$CI_COMMIT_SHA
+    - docker push $HARBOR_HOST/$HARBOR_PROJECT/backend:latest
+
+  after_script: 
+    - docker logout $HARBOR_HOST
   when: manual
 
 deploy:
