@@ -63,5 +63,5 @@ deploy:
   image: "$IMAGE_NAME:latest"
   script:
     - echo "🚀 Deploying app to production"
-    - docker compose up -d
+    - echo "TODO: Add deployment here with a webhook"
   when: manual
