@@ -1,5 +1,6 @@
 stages:
   - 🏗️ build
+  - 🧪 test
   - 🔖 docker_hub
   - 🚀 deploy
 
@@ -9,6 +10,19 @@ build_job:
   script:
     - dotnet restore
     - dotnet build --no-restore --configuration Release
+
+test_job:
+  stage: 🧪 test
+  image: mcr.microsoft.com/dotnet/sdk:10.0
+  script:
+    - dotnet restore
+    - dotnet test --no-build --configuration Release --logger "trx;LogFileName=TestResults.trx"
+  artifacts:
+    when: always
+    paths:
+      - **/TestResults.trx
+    reports:
+      junit: **/TestResults.trx
 
 add_to_hub:
   stage: 🔖 docker_hub
