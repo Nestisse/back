@@ -44,8 +44,15 @@ add_to_hub:
   image: docker:24-dind
   services:
     - docker:24-dind
+  variables:
+    # 1. On dit au daemon de NE PAS utiliser TLS (donc d'écouter sur 2375)
+    DOCKER_TLS_CERTDIR: ""
+    # 2. On dit au client d'aller chercher sur le port 2375
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_DRIVER: overlay2
 
   before_script:
+    - until docker info > /dev/null 2>&1; do echo "Attente du daemon Docker..."; sleep 1; done
     - echo $HARBOR_PASSWORD | docker login $HARBOR_HOST -u $HARBOR_USERNAME --password-stdin
 
   script:

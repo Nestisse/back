@@ -4,7 +4,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: docker.isima.fr/clchieu/backend:latest
+    image: registry.isima.fr/zzazzam/backend:latest
     ports:
       - "8080:80"
     environment:
