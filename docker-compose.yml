@@ -1,0 +1,11 @@
+services:
+  shazzamaleykum_backend:
+    container_name: shazzamaleykum
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: registry.isima.fr/zzazzam/backend:latest
+    ports:
+      - "8080:80"
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Production"

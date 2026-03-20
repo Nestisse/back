@@ -1,5 +1,23 @@
 stages:
   - 🏗️ build
+  - 🧪 test
+  - 🔖 docker_hub
+  - 🚀 deploy
+
+variables:
+  DOCKER_AUTH_CONFIG: |
+    {
+      "auths": {
+        "$HARBOR_HOST": {
+          "username": "$HARBOR_USERNAME",
+          "password": "$HARBOR_PASSWORD"
+        }
+      }
+    }
+
+default:
+  tags:
+    - debian-hugo-vps-runner
 
 build_job:
   stage: 🏗️ build
@@ -7,3 +25,54 @@ build_job:
   script:
     - dotnet restore
     - dotnet build --no-restore --configuration Release
+
+test_job:
+  stage: 🧪 test
+  image: mcr.microsoft.com/dotnet/sdk:10.0
+  script:
+    - dotnet restore
+    - dotnet test --no-build --configuration Release --logger "trx;LogFileName=TestResults.trx"
+  artifacts:
+    when: always
+    paths:
+      - "**/TestResults.trx"
+    reports:
+      junit: "**/TestResults.trx"
+
+add_to_hub:
+  stage: 🔖 docker_hub
+  image: docker:24-dind
+  services:
+    - docker:24-dind
+  variables:
+    # 1. On dit au daemon de NE PAS utiliser TLS (donc d'écouter sur 2375)
+    DOCKER_TLS_CERTDIR: ""
+    # 2. On dit au client d'aller chercher sur le port 2375
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_DRIVER: overlay2
+
+  before_script:
+    - until docker info > /dev/null 2>&1; do echo "Attente du daemon Docker..."; sleep 1; done
+    - echo $HARBOR_PASSWORD | docker login $HARBOR_HOST -u $HARBOR_USERNAME --password-stdin
+
+  script:
+    - echo "📦 Packaging app with Docker"
+    - docker compose build
+    - echo "🔖 Image created :"
+    - docker image ls
+    - docker tag $HARBOR_HOST/$HARBOR_PROJECT/backend:latest $HARBOR_HOST/$HARBOR_PROJECT/backend:$CI_COMMIT_SHA
+    - echo "🚀 Push image to the hub"
+    - docker push $HARBOR_HOST/$HARBOR_PROJECT/backend:$CI_COMMIT_SHA
+    - docker push $HARBOR_HOST/$HARBOR_PROJECT/backend:latest
+
+  after_script:
+    - docker logout $HARBOR_HOST
+  when: manual
+
+deploy:
+  stage: 🚀 deploy
+  image: "$IMAGE_NAME:latest"
+  script:
+    - echo "🚀 Deploying app to production"
+    - echo "TODO Add deployment here with a webhook"
+  when: manual
