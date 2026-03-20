@@ -1,8 +1,8 @@
 stages:
-  - 🏗️ build
-  - 🧪 test
-  - 🔖 docker_hub
-  - 🚀 deploy
+  - "🏗️ Build"
+  - "🧪 Test"
+  - "🔖 Docker/Harbor"
+  - "🚀 Deploy"
 
 variables:
   DOCKER_AUTH_CONFIG: |
@@ -19,15 +19,15 @@ default:
   tags:
     - debian-hugo-vps-runner
 
-build_job:
-  stage: 🏗️ build
+"🏗️ Build backend":
+  stage: "🏗️ Build"
   image: mcr.microsoft.com/dotnet/sdk:10.0
   script:
     - dotnet restore
     - dotnet build --no-restore --configuration Release
 
-test_job:
-  stage: 🧪 test
+"🧪 Test backend":
+  stage: "🧪 Test"
   image: mcr.microsoft.com/dotnet/sdk:10.0
   script:
     - dotnet restore
@@ -41,8 +41,8 @@ test_job:
     reports:
       junit: "**/TestResults.trx"
 
-add_to_hub:
-  stage: 🔖 docker_hub
+"🔖 Push image vers Harbor":
+  stage: "🔖 Docker/Harbor"
   image: docker:24-dind
   services:
     - docker:24-dind
@@ -70,11 +70,22 @@ add_to_hub:
   after_script:
     - docker logout $HARBOR_HOST
   when: manual
+  only:
+    - master
 
-deploy:
-  stage: 🚀 deploy
-  image: "$IMAGE_NAME:latest"
+"🚀 Deploy production webhook":
+  stage: "🚀 Deploy"
+  image: curlimages/curl:latest
   script:
-    - echo "🚀 Deploying app to production"
-    - echo "TODO Add deployment here with a webhook"
+    - |
+      curl -X POST \
+      -H "X-Gitlab-Token: $WEBHOOK_SECRET" \
+      -H "Content-Type: application/json" \
+      -d "{
+            \"registry_user\": \"$HARBOR_USERNAME\",
+            \"registry_password\": \"$HARBOR_PASSWORD\"
+          }" \
+      https://webhooks.hucode.fr/hooks/deploy-zzazzam
   when: manual
+  only:
+    - master
