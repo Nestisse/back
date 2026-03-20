@@ -2,7 +2,10 @@
   <Project Path="backend/backend.csproj" />
   <Project Path="Dto/Dto.csproj" />
   <Project Path="Entities/Entities.csproj" />
+  <Project Path="Mappings/Mappings.csproj" />
   <Project Path="Repositories/Repositories.csproj" />
   <Project Path="Services/Services.csproj" />
   <Project Path="Shared/Shared.csproj" />
+  <Project Path="StubEntities/StubEntities.csproj" />
+  <Project Path="Tests/Tests.csproj" />
 </Solution>

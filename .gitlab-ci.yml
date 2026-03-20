@@ -31,7 +31,9 @@ test_job:
   image: mcr.microsoft.com/dotnet/sdk:10.0
   script:
     - dotnet restore
-    - dotnet test --no-build --configuration Release --logger "trx;LogFileName=TestResults.trx"
+    - dotnet build --configuration Release
+    - mkdir -p TestResults
+    - dotnet test --no-build --configuration Release --logger "trx;LogFileName=TestResults.trx" --results-directory ./TestResults
   artifacts:
     when: always
     paths:

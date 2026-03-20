@@ -2,7 +2,7 @@
 using Entities;
 namespace Repositories;
 
-public class MusicRepository : GenericRepository<MusicEntity>, IMusicRepository<MusicEntity, MusicEntity>
+public class MusicRepository : GenericRepository<MusicEntity>, IMusicRepository<MusicEntity>
 {
     public MusicRepository(AppDB context) : base(context) { }
 

@@ -1,24 +1,18 @@
-using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Entities;
 
-public class AppDB : IdentityDbContext
+public class AppDB : DbContext
 {
 
     public DbSet<ArtistEntity> Artists { get; set; }
     public DbSet<AlbumEntity> Albums { get; set; }
     public DbSet<MusicEntity> Musics { get; set; }
     public DbSet<FingerprintEntity> Fingerprints { get; set; }
-    public AppDB(DbContextOptions<AppDB> options) : base(options) { }
+    public AppDB() : base() { }
 
-    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-    {
-        if(!optionsBuilder.IsConfigured)
-        {
-            optionsBuilder.UseSqlite("Data Source=ShaZZamAlykum.db");
-        }
-    }
+    public AppDB(DbContextOptions<AppDB> options) : base(options) {}
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -28,7 +22,6 @@ public class AppDB : IdentityDbContext
         builder.Entity<ArtistEntity>().HasKey(ar => ar.Id);
         builder.Entity<FingerprintEntity>().HasKey(f =>  new { f.Token, f.AnchorTime });
 
-        builder.Entity<FingerprintEntity>().HasIndex(f=>f.Token);
 
         builder.Entity<MusicEntity>()
             .HasOne(m => m.Album)
