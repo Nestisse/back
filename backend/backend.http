@@ -1,6 +1,2 @@
-@backend_HostAddress = http://localhost:5043
-
-GET {{backend_HostAddress}}/weatherforecast/
-Accept: application/json
-
+@backend_HostAddress = http://localhost:5577
 ###
