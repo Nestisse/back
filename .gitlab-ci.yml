@@ -78,7 +78,7 @@ default:
   image: curlimages/curl:latest
   script:
     - |
-      curl -X POST \
+      curl --fail --silent --show-error -X POST \
       -H "X-Gitlab-Token: $WEBHOOK_SECRET" \
       -H "Content-Type: application/json" \
       -d "{
