@@ -10,7 +10,14 @@ using Repositories;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddAutoMapper(cfg => {},typeof(MusicProfile),typeof(AlbumProfile),typeof(ArtistProfile));
+builder.Services.AddAutoMapper(
+    cfg =>{
+        cfg.LicenseKey=builder.Configuration.GetConnectionString("AutoMapperLicenseKey");
+    },
+    typeof(MusicProfile),
+    typeof(AlbumProfile),
+    typeof(ArtistProfile)
+    );
 builder.Services.AddDbContext<AppDB>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.AddScoped<IMusicRepository<MusicEntity>, StubMusicRepository>();
