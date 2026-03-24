@@ -1,6 +1,7 @@
 # ---> .NET Core / C#
 bin/
 obj/
+StubEntities/tmp/
 
 # ---> Configuration files (.NET User Secrets)
 appsettings.Development.json
