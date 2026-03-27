@@ -22,14 +22,14 @@ services:
     ports:
       - "55455:8080"
     volumes:
-      - shazzamaleykum_dev_datakeys:${DATA_PROTECTION_KEY_PATH}
+      - shazzamaleykum_dev_datakeys:/root/.aspnet/DataProtection-Keys
     restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: "Development"
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
       JWT_SECRET: ${JWT_SECRET:-dev-secret}
       Jwt__ExpirationMinutes: ${JWT_EXPIRATION_MINUTES}
-      DataProtection__KeyPath: "${DATA_PROTECTION_KEY_PATH}"
+      DataProtection__KeyPath: "/root/.aspnet/DataProtection-Keys"
       Admin__Email: ${ADMIN_ACCOUNT_EMAIL}
       Admin__Username: ${ADMIN_ACCOUNT_USERNAME}
       Admin__Password: ${ADMIN_ACCOUNT_PASSWORD}

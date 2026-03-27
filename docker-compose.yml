@@ -25,7 +25,7 @@ services:
       ASPNETCORE_ENVIRONMENT: "Production"
       Jwt__Secret: ${JWT_SECRET}
       Jwt__ExpirationMinutes: ${JWT_EXPIRATION_MINUTES}
-      DataProtection__KeyPath: "${DATA_PROTECTION_KEY_PATH}"
+      DataProtection__KeyPath: "/root/.aspnet/DataProtection-Keys"
       Admin__Email: ${ADMIN_ACCOUNT_EMAIL}
       Admin__Username: ${ADMIN_ACCOUNT_USERNAME}
       Admin__Password: ${ADMIN_ACCOUNT_PASSWORD}
@@ -33,7 +33,7 @@ services:
       postgres:
         condition: service_healthy
     volumes:
-      - shazzamaleykum_datakeys:${DATA_PROTECTION_KEY_PATH}
+      - shazzamaleykum_datakeys:/root/.aspnet/DataProtection-Keys
 
 volumes:
   shazzamaleykum_pgdata:
