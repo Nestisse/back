@@ -41,7 +41,7 @@ public class AuthController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> LoginAdmin([FromBody] LoginDto model)
     {
-        var token = await _authService.LoginAsync(model);
+        var token = await _authService.LoginAdminAsync(model);
         return token != null
             ? Ok(new { token })
             : Unauthorized(new { message = "Invalid credentials." });

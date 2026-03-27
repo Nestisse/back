@@ -100,20 +100,13 @@ public class AuthService : IAuthService<RegisterDto, LoginDto>
         );
     }
 
-    private async Task<(IdentityUser? user, bool? isCorrect)> isUserCorrect(LoginDto model)
+    private async Task<string?> LoginBase(LoginDto model, Func<IdentityUser, Task<bool>>? extraCheck = null)
     {
         var user = await _signInManager.UserManager.FindByNameAsync(model.Username);
-        if (user == null) { return (null, null); }
+        if (user == null) { return null; }
 
         var result = await _signInManager.CheckPasswordSignInAsync(user, model.Password, lockoutOnFailure: true);
-        if (!result.Succeeded) { return (user, false); }
-        return (user, true);
-    }
-
-    private async Task<string?> LoginBase(LoginDto model, Func<IdentityUser, Task<bool>> extraCheck = null)
-    {
-        var (user, isCorrect) = await isUserCorrect(model);
-        if (isCorrect == null || isCorrect == false || user == null) { return null; }
+        if (!result.Succeeded) { return null; }
 
         if (extraCheck != null && !await extraCheck(user)) { return null; }
 
