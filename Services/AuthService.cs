@@ -58,10 +58,10 @@ public class AuthService : IAuthService<RegisterDto, LoginDto>
         return result;
     }
 
-    public Task<string?> LoginAsync(LoginDto model) => LoginBase(model);
+    public async Task<string?> LoginAsync(LoginDto model) => await LoginBase(model);
 
-    public Task<string?> LoginAdminAsync(LoginDto model) =>
-        LoginBase(model, user => _signInManager.UserManager.IsInRoleAsync(user, Role.Admin.ToString()));
+    public async Task<string?> LoginAdminAsync(LoginDto model) =>
+        await LoginBase(model, user => _signInManager.UserManager.IsInRoleAsync(user, Role.Admin.ToString()));
 
     public async Task<IdentityResult> PromoteToAdminAsync(string username)
     {
