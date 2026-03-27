@@ -1,10 +1,10 @@
 using Entities;
-using StubEntities;
 using Services;
 using Dto;
 using Dto.Query;
 using Shared;
 using Mappings;
+using Repositories;
 
 namespace backend.Extensions;
 
@@ -14,9 +14,9 @@ public static class ServicesExtensions
     {
         services.AddAutoMapper(cfg => { }, typeof(MusicProfile), typeof(AlbumProfile), typeof(ArtistProfile));
 
-        services.AddScoped<IMusicRepository<MusicEntity>, StubMusicRepository>();
+        services.AddScoped<IMusicRepository<MusicEntity>, MusicRepository>();
         services.AddScoped<IMusicRepository<MusicDto>, MusicService>();
-        services.AddScoped<IFingerprintsRepository<FingerprintEntity>, StubFingerprintRepository>();
+        services.AddScoped<IFingerprintsRepository<FingerprintEntity>, FingerprintRepository>();
         services.AddScoped<IMatcher<MatchQueryDto>, MatchingService>();
         services.AddScoped<IAuthService<RegisterDto, LoginDto>, AuthService>();
 
