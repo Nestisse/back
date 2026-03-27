@@ -21,16 +21,7 @@ if (!useStubs)
 
 builder.Services.AddAppServices(useStubs);
 
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy("AllowFrontend", policy =>
-    {
-        policy
-            .WithOrigins("http://localhost:5173")  // origine Svelte
-            .AllowAnyHeader()
-            .AllowAnyMethod();
-    });
-});
+builder.Services.AddCorsPolicy(builder.Configuration["Cors:AllowedHosts"]?.Split(',') ?? Array.Empty<string>());
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
