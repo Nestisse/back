@@ -1,17 +1,18 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Entities;
 
-public class AppDB : DbContext
+public class AppDB : IdentityDbContext<IdentityUser, IdentityRole, string>
 {
 
     public DbSet<ArtistEntity> Artists { get; set; }
     public DbSet<AlbumEntity> Albums { get; set; }
     public DbSet<MusicEntity> Musics { get; set; }
     public DbSet<FingerprintEntity> Fingerprints { get; set; }
-    public AppDB() : base() { }
 
-    public AppDB(DbContextOptions<AppDB> options) : base(options) {}
+    public AppDB(DbContextOptions<AppDB> options) : base(options) { }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -20,7 +21,7 @@ public class AppDB : DbContext
         builder.Entity<MusicEntity>().HasKey(m => m.Id);
         builder.Entity<AlbumEntity>().HasKey(a => a.Id);
         builder.Entity<ArtistEntity>().HasKey(ar => ar.Id);
-        builder.Entity<FingerprintEntity>().HasKey(f =>  new { f.Token, f.AnchorTime });
+        builder.Entity<FingerprintEntity>().HasKey(f => new { f.Token, f.AnchorTime });
 
 
         builder.Entity<MusicEntity>()
@@ -42,8 +43,5 @@ public class AppDB : DbContext
             .HasOne<MusicEntity>()
             .WithMany()
             .HasForeignKey(f => f.MusicId);
-
-
     }
-
 }

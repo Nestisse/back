@@ -14,7 +14,7 @@ public class MusicService : IMusicRepository<MusicDto>
         _musicRepository = musicRepository;
         _mapper = mapper;
     }
-   
+
     public async Task<MusicDto?> GetById(int id)
     {
         var musicEntity = await _musicRepository.GetById(id);

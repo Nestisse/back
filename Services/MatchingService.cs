@@ -7,7 +7,7 @@ namespace Services;
 public class MatchingService : IMatcher<MatchQueryDto>
 {
     // the music with most matches must have at least 1.5x more matches than the second best, to be accepted.
-    private readonly double MIN_CONFIDENCE_RATIO = 1.5; 
+    private readonly double MIN_CONFIDENCE_RATIO = 1.5;
     private readonly IFingerprintsRepository<FingerprintEntity> _fingerprintsRepository;
     private readonly ILogger<MatchingService> _logger;
 
@@ -21,22 +21,22 @@ public class MatchingService : IMatcher<MatchQueryDto>
         _logger.LogInformation("Start matching - query fingerprints: {FingerprintCount}", query.Fingerprints.Count);
         List<long> queryHashes = query.Fingerprints.Select(f => f.Token).ToList();
 
-        List<FingerprintEntity> dbFingerprints =  await _fingerprintsRepository.GetMatches(queryHashes);
+        List<FingerprintEntity> dbFingerprints = await _fingerprintsRepository.GetMatches(queryHashes);
         _logger.LogInformation("Candidate DB fingerprints: {FingerprintCount}", dbFingerprints.Count);
 
-        List<RawMatch> rawMatches =  (from dbFp in dbFingerprints
-                          join queryFp in query.Fingerprints
-                          on dbFp.Token equals queryFp.Token
-                          select new RawMatch
-                          {
-                              MusicId = dbFp.MusicId,
-                              DbAnchorTime = dbFp.AnchorTime,
-                              QueryAnchorTime = queryFp.AnchorTime
-                          }).ToList();
+        List<RawMatch> rawMatches = (from dbFp in dbFingerprints
+                                     join queryFp in query.Fingerprints
+                                     on dbFp.Token equals queryFp.Token
+                                     select new RawMatch
+                                     {
+                                         MusicId = dbFp.MusicId,
+                                         DbAnchorTime = dbFp.AnchorTime,
+                                         QueryAnchorTime = queryFp.AnchorTime
+                                     }).ToList();
         _logger.LogInformation("Raw matches built: {MatchCount}", rawMatches.Count);
 
-            
-        if( rawMatches == null || rawMatches.Count == 0)
+
+        if (rawMatches == null || rawMatches.Count == 0)
         {
             _logger.LogWarning("No raw matches found.");
             return null;
@@ -65,11 +65,11 @@ public class MatchingService : IMatcher<MatchQueryDto>
         }
         return histogram;
     }
-    
+
     private int? FindBestMatchFromRawMatches(List<RawMatch> rawMatches)
     {
-       Dictionary<(int MusicId, int TimeOffset), int> histogram = BuildMatchHistogram(rawMatches);
-       
+        Dictionary<(int MusicId, int TimeOffset), int> histogram = BuildMatchHistogram(rawMatches);
+
         List<HistogramResult> bestPerMusic = histogram
             .GroupBy(kv => kv.Key.MusicId)
             .Select(g => new HistogramResult
@@ -99,5 +99,5 @@ public class MatchingService : IMatcher<MatchQueryDto>
         return winner.MusicId;
     }
 
-    
+
 }

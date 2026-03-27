@@ -15,11 +15,11 @@ public class MusicController : ControllerBase
     private readonly IMusicRepository<MusicDto> _musicRepository;
     private readonly IMatcher<MatchQueryDto> _matcher;
 
-    public MusicController( IMusicRepository<MusicDto> musicRepository, IMatcher<MatchQueryDto> matcher,ILogger<MusicController> logger)
+    public MusicController(IMusicRepository<MusicDto> musicRepository, IMatcher<MatchQueryDto> matcher, ILogger<MusicController> logger)
     {
         _musicRepository = musicRepository;
         _matcher = matcher;
-        _logger = logger;   
+        _logger = logger;
     }
 
 
@@ -29,7 +29,8 @@ public class MusicController : ControllerBase
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<MusicDto?>> MatchMusic([FromBody] MatchQueryDto query)
     {
-        try {
+        try
+        {
             int? matchId = await _matcher.FindBestMatch(query);
             if (matchId == null)
             {
@@ -39,15 +40,16 @@ public class MusicController : ControllerBase
             if (music == null)
             {
                 _logger.LogWarning("Match found with ID {MatchId}, but no corresponding music found in repository.", matchId.Value);
-                return NotFound();  
+                return NotFound();
             }
             return Ok(music);
         }
-        catch(Exception ex) {
+        catch (Exception ex)
+        {
             _logger.LogError("An error occurred while processing the match request : {Message}", ex.Message);
             return StatusCode(StatusCodes.Status500InternalServerError, "An error occurred while processing the request.");
         }
- 
+
     }
 
 
@@ -71,7 +73,4 @@ public class MusicController : ControllerBase
         var insertedMusic = await _musicRepository.Insert(music);
         return Ok(insertedMusic);
     }
-
-
-
 }

@@ -7,7 +7,8 @@ internal static class StubCsvLoader
         string headerPrefix,
         int minColumns,
         Func<string[], T> mapRow
-    ) {
+    )
+    {
         if (!File.Exists(csvPath))
         {
             throw new FileNotFoundException($"Unable to find the CSV file: {csvPath}", csvPath);
@@ -33,6 +34,7 @@ internal static class StubCsvLoader
                 continue;
             }
 
+            items.Add(mapRow(parts));
             try
             {
                 var item = mapRow(parts);

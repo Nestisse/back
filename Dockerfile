@@ -8,8 +8,9 @@ COPY Shared/*.csproj ./Shared/
 COPY Services/*.csproj ./Services/
 COPY backend/*.csproj ./backend/
 COPY Entities/*.csproj ./Entities/
+COPY Mappings/*.csproj ./Mappings/
 
-RUN dotnet restore
+RUN dotnet restore backend/backend.csproj
 COPY . ./
 
 RUN dotnet publish -c Release -o out

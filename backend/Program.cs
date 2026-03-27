@@ -1,36 +1,39 @@
-using Entities;
-using Shared;
-using Services;
-using StubEntities;
-using Dto;
-using Dto.Query;
-using Mappings;
-using Microsoft.EntityFrameworkCore;
-using Repositories;
+using Microsoft.AspNetCore.DataProtection;
+using backend.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Configuration.AddEnvironmentVariables();
 
-builder.Services.AddAutoMapper(cfg => {},typeof(MusicProfile),typeof(AlbumProfile),typeof(ArtistProfile));
-builder.Services.AddDbContext<AppDB>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
-builder.Services.AddScoped<IMusicRepository<MusicEntity>, StubMusicRepository>();
-builder.Services.AddScoped<IMusicRepository<MusicDto>, MusicService>();
-builder.Services.AddScoped<IFingerprintsRepository<FingerprintEntity>, StubFingerprintRepository>();
-builder.Services.AddScoped<IMatcher<MatchQueryDto>, MatchingService>();
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo(builder.Configuration["DataProtection:KeyPath"] ?? throw new InvalidOperationException("Data Protection key path is not configured.")));
+
+builder.Services
+    .AddDatabase(builder.Configuration)
+    .AddIdentityConfig()
+    .AddJwtAuth(builder.Configuration)
+    .AddAppServices()
+    .AddSwaggerWithJwt();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
-    app.UseSwaggerUI(); 
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/swagger/v1/swagger.json", "API v1");
+    });
 }
 
-app.UseHttpsRedirection();
+await app.Services.MigrateDatabaseAsync();
+await app.Services.SeedRolesAsync();
+await app.Services.SeedAdminAsync(app.Configuration, app.Logger);
 
+app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
 app.Run();

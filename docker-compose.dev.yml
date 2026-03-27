@@ -1,0 +1,42 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "55456:5432"
+    volumes:
+      - shazzamaleykum_dev_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  shazzamaleykum_backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "55455:8080"
+    volumes:
+      - shazzamaleykum_dev_datakeys:${DATA_PROTECTION_KEY_PATH}
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Development"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+      JWT_SECRET: ${JWT_SECRET:-dev-secret}
+      Jwt__ExpirationMinutes: ${JWT_EXPIRATION_MINUTES}
+      DataProtection__KeyPath: "${DATA_PROTECTION_KEY_PATH}"
+      Admin__Email: ${ADMIN_ACCOUNT_EMAIL}
+      Admin__Username: ${ADMIN_ACCOUNT_USERNAME}
+      Admin__Password: ${ADMIN_ACCOUNT_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  shazzamaleykum_dev_pgdata:
+  shazzamaleykum_dev_datakeys:
