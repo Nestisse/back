@@ -21,6 +21,17 @@ if (!useStubs)
 
 builder.Services.AddAppServices(useStubs);
 
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowFrontend", policy =>
+    {
+        policy
+            .WithOrigins("http://localhost:5173")  // origine Svelte
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+    });
+});
+
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddAuthorization(options =>
@@ -37,12 +48,14 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+
 if (!useStubs)
 {
     await app.Services.SeedRolesAsync();
     await app.Services.SeedAdminAsync(app.Configuration, app.Logger);
 }
 
+app.UseCors("AllowFrontend");
 app.UseHttpsRedirection();
 
 if (!useStubs)

@@ -58,19 +58,10 @@ public class AuthService : IAuthService<RegisterDto, LoginDto>
         return result;
     }
 
-    public async Task<string?> LoginAsync(LoginDto model)
-    {
-        var user = await _signInManager.UserManager.FindByNameAsync(model.Username);
-        if (user == null) { return null; }
+    public Task<string?> LoginAsync(LoginDto model) => LoginBase(model);
 
-        var result = await _signInManager.CheckPasswordSignInAsync(user, model.Password, lockoutOnFailure: true);
-        if (!result.Succeeded) { return null; }
-
-        var claims = await BuildClaimsAsync(user);
-        var token = BuildToken(claims);
-
-        return new JwtSecurityTokenHandler().WriteToken(token);
-    }
+    public Task<string?> LoginAdminAsync(LoginDto model) =>
+        LoginBase(model, user => _signInManager.UserManager.IsInRoleAsync(user, Role.Admin.ToString()));
 
     public async Task<IdentityResult> PromoteToAdminAsync(string username)
     {
@@ -107,5 +98,32 @@ public class AuthService : IAuthService<RegisterDto, LoginDto>
             claims: claims,
             signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256)
         );
+    }
+
+    private async Task<(IdentityUser? user, bool? isCorrect)> isUserCorrect(LoginDto model)
+    {
+        var user = await _signInManager.UserManager.FindByNameAsync(model.Username);
+        if (user == null) { return (null, null); }
+
+        var result = await _signInManager.CheckPasswordSignInAsync(user, model.Password, lockoutOnFailure: true);
+        if (!result.Succeeded) { return (user, false); }
+        return (user, true);
+    }
+
+    private async Task<string?> LoginBase(LoginDto model, Func<IdentityUser, Task<bool>> extraCheck = null)
+    {
+        var (user, isCorrect) = await isUserCorrect(model);
+        if (isCorrect == null || isCorrect == false || user == null) { return null; }
+
+        if (extraCheck != null && !await extraCheck(user)) { return null; }
+
+        return await BuildTokenForUser(user);
+    }
+
+    private async Task<string?> BuildTokenForUser(IdentityUser user)
+    {
+        var claims = await BuildClaimsAsync(user);
+        var token = BuildToken(claims);
+        return new JwtSecurityTokenHandler().WriteToken(token);
     }
 }
