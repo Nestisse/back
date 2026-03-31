@@ -8,8 +8,8 @@ public static class AuthExtensions
     public static IServiceCollection AddJwtAuth(this IServiceCollection services, IConfiguration config)
     {
         var secret = config["Jwt:Secret"] ?? throw new InvalidOperationException("JWT secret key is not configured.");
-        var key = System.Text.Encoding.ASCII.GetBytes(secret);
-        var expireMinutes = config.GetValue<int>("Jwt:ExpireMinutes", 60);
+        var key = System.Text.Encoding.UTF8.GetBytes(secret);
+        var expireMinutes = config.GetValue("Jwt:ExpireMinutes", 60);
 
         services.AddAuthentication(options =>
         {

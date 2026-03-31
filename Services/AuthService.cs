@@ -88,7 +88,7 @@ public class AuthService : IAuthService<RegisterDto, LoginDto>
         return claims;
     }
 
-    private JwtSecurityToken BuildToken(List<Claim> claims)
+    private async Task<JwtSecurityToken> BuildToken(List<Claim> claims)
     {
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Secret"]!));
         var expireMinutes = _configuration.GetValue("Jwt:ExpireMinutes", 60);
@@ -116,7 +116,7 @@ public class AuthService : IAuthService<RegisterDto, LoginDto>
     private async Task<string?> BuildTokenForUser(IdentityUser user)
     {
         var claims = await BuildClaimsAsync(user);
-        var token = BuildToken(claims);
+        var token = await BuildToken(claims);
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 }
