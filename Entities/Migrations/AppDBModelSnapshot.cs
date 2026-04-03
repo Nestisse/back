@@ -73,13 +73,13 @@ namespace Entities.Migrations
                     b.Property<long>("Token")
                         .HasColumnType("bigint");
 
-                    b.Property<int>("AnchorTime")
-                        .HasColumnType("integer");
-
                     b.Property<int>("MusicId")
                         .HasColumnType("integer");
 
-                    b.HasKey("Token", "AnchorTime");
+                    b.Property<int>("AnchorTime")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Token", "MusicId", "AnchorTime");
 
                     b.HasIndex("MusicId");
 
