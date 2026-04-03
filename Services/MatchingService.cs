@@ -136,11 +136,6 @@ public class MatchingService : IMatcher<MatchQueryDto>
 
     private void LogTopHistogramEntries(Dictionary<(int MusicId, int TimeOffset), int> histogram, int take)
     {
-        if (!string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Development", StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
         var topEntries = histogram
             .OrderByDescending(kv => kv.Value)
             .Take(take)
@@ -169,11 +164,6 @@ public class MatchingService : IMatcher<MatchQueryDto>
 
     private void LogTopBestPerMusic(List<HistogramResult> bestPerMusic, int take)
     {
-        if (!string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Development", StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
         var topEntries = bestPerMusic
             .OrderByDescending(x => x.BestCount)
             .Take(take)
