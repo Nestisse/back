@@ -2,6 +2,7 @@
 using Dto.Query;
 using Entities;
 using Microsoft.Extensions.Logging;
+using System.Text;
 namespace Services;
 
 public class MatchingService : IMatcher<MatchQueryDto>
@@ -99,6 +100,8 @@ public class MatchingService : IMatcher<MatchQueryDto>
     private int? FindBestMatchFromRawMatches(List<RawMatch> rawMatches)
     {
        Dictionary<(int MusicId, int TimeOffset), int> histogram = BuildMatchHistogram(rawMatches);
+
+        LogTopHistogramEntries(histogram, 10);
        
         List<HistogramResult> bestPerMusic = histogram
             .GroupBy(kv => kv.Key.MusicId)
@@ -109,6 +112,8 @@ public class MatchingService : IMatcher<MatchQueryDto>
             })
             .OrderByDescending(x => x.BestCount)
             .ToList();
+
+        LogTopBestPerMusic(bestPerMusic, 10);
 
         HistogramResult winner = bestPerMusic[0];
         HistogramResult? runnerUp = bestPerMusic.Count > 1 ? bestPerMusic[1] : null;
@@ -127,6 +132,72 @@ public class MatchingService : IMatcher<MatchQueryDto>
         }
 
         return winner.MusicId;
+    }
+
+    private void LogTopHistogramEntries(Dictionary<(int MusicId, int TimeOffset), int> histogram, int take)
+    {
+        if (!string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Development", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var topEntries = histogram
+            .OrderByDescending(kv => kv.Value)
+            .Take(take)
+            .ToList();
+
+        if (topEntries.Count == 0)
+        {
+            _logger.LogInformation("Histogram top {Take}: no entries", take);
+            return;
+        }
+
+        var sb = new StringBuilder();
+        for (var i = 0; i < topEntries.Count; i++)
+        {
+            var entry = topEntries[i];
+            if (i > 0)
+            {
+                sb.Append(" | ");
+            }
+
+            sb.Append($"#{i + 1} MusicId={entry.Key.MusicId}, OffsetBin={entry.Key.TimeOffset}, Count={entry.Value}");
+        }
+
+        _logger.LogInformation("Histogram top {Take}: {TopEntries}", take, sb.ToString());
+    }
+
+    private void LogTopBestPerMusic(List<HistogramResult> bestPerMusic, int take)
+    {
+        if (!string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Development", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var topEntries = bestPerMusic
+            .OrderByDescending(x => x.BestCount)
+            .Take(take)
+            .ToList();
+
+        if (topEntries.Count == 0)
+        {
+            _logger.LogInformation("BestPerMusic top {Take}: no entries", take);
+            return;
+        }
+
+        var sb = new StringBuilder();
+        for (var i = 0; i < topEntries.Count; i++)
+        {
+            var entry = topEntries[i];
+            if (i > 0)
+            {
+                sb.Append(" | ");
+            }
+
+            sb.Append($"#{i + 1} MusicId={entry.MusicId}, BestCount={entry.BestCount}");
+        }
+
+        _logger.LogInformation("BestPerMusic top {Take}: {TopEntries}", take, sb.ToString());
     }
 
 
