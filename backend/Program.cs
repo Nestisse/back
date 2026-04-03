@@ -13,9 +13,9 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddAutoMapper(cfg => {},typeof(MusicProfile),typeof(AlbumProfile),typeof(ArtistProfile));
 builder.Services.AddDbContext<AppDB>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
-builder.Services.AddScoped<IMusicRepository<MusicEntity>, StubMusicRepository>();
+builder.Services.AddScoped<IMusicRepository<MusicEntity>, MusicRepository>();
 builder.Services.AddScoped<IMusicRepository<MusicDto>, MusicService>();
-builder.Services.AddScoped<IFingerprintsRepository<FingerprintEntity>, StubFingerprintRepository>();
+builder.Services.AddScoped<IFingerprintsRepository<FingerprintEntity>, FingerprintRepository>();
 builder.Services.AddScoped<IMatcher<MatchQueryDto>, MatchingService>();
 
 builder.Services.AddControllers();
