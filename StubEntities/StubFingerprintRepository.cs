@@ -7,7 +7,7 @@ namespace StubEntities;
 public class StubFingerprintRepository : IFingerprintsRepository<FingerprintEntity>
 {
     private readonly List<FingerprintEntity> _fingerprints;
-    private const string FingerprintsFolder = "Finperprints";
+    private const string FingerprintsFolder = "Fingerprints";
 
     private static string GetFingerprintsCsvDirectory()
     {

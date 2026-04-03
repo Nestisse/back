@@ -2,7 +2,7 @@
 using Dto;
 using Dto.Query;
 using StubEntities;
-using Microsoft.Extensions.Logging.Abstractions; 
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Tests;
 
@@ -13,7 +13,7 @@ public class TestMatching
     public TestMatching()
     {
         var repository = new StubFingerprintRepository(GetCsvPath());
-        var logger = NullLogger<MatchingService>.Instance; 
+        var logger = NullLogger<MatchingService>.Instance;
         _matchingService = new MatchingService(repository, logger);
     }
 
