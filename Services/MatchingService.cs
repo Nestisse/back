@@ -8,6 +8,8 @@ public class MatchingService : IMatcher<MatchQueryDto>
 {
     // the music with most matches must have at least 1.5x more matches than the second best, to be accepted.
     private readonly double MIN_CONFIDENCE_RATIO = 1.5; 
+    private const int OFFSET_BIN_SIZE = 50;
+    private const int OFFSET_TOLERANCE_BINS = 1;
     private readonly IFingerprintsRepository<FingerprintEntity> _fingerprintsRepository;
     private readonly ILogger<MatchingService> _logger;
 
@@ -45,14 +47,15 @@ public class MatchingService : IMatcher<MatchQueryDto>
         return FindBestMatchFromRawMatches(rawMatches);
     }
 
-    private Dictionary<(int MusicId, int TimeOffset), int> BuildMatchHistogram(List<RawMatch> rawMatches)
+    private Dictionary<(int MusicId, int OffsetBin), int> BuildMatchHistogram(List<RawMatch> rawMatches)
     {
-        var histogram = new Dictionary<(int MusicId, int TimeOffset), int>();
+        var histogram = new Dictionary<(int MusicId, int OffsetBin), int>();
 
         foreach (RawMatch match in rawMatches)
         {
             var timeOffset = match.DbAnchorTime - match.QueryAnchorTime;
-            var key = (match.MusicId, timeOffset);
+            var offsetBin = (int)Math.Round((double)timeOffset / OFFSET_BIN_SIZE);
+            var key = (match.MusicId, offsetBin);
 
             if (histogram.ContainsKey(key))
             {
@@ -65,17 +68,44 @@ public class MatchingService : IMatcher<MatchQueryDto>
         }
         return histogram;
     }
+
+    private static int ComputeBestCountWithTolerance(
+        IEnumerable<KeyValuePair<(int MusicId, int OffsetBin), int>> musicBins,
+        int toleranceBins)
+    {
+        var bins = musicBins.ToDictionary(kv => kv.Key.OffsetBin, kv => kv.Value);
+        var bestCount = 0;
+
+        foreach (var center in bins.Keys)
+        {
+            var support = 0;
+            for (var delta = -toleranceBins; delta <= toleranceBins; delta++)
+            {
+                if (bins.TryGetValue(center + delta, out var count))
+                {
+                    support += count;
+                }
+            }
+
+            if (support > bestCount)
+            {
+                bestCount = support;
+            }
+        }
+
+        return bestCount;
+    }
     
     private int? FindBestMatchFromRawMatches(List<RawMatch> rawMatches)
     {
-       Dictionary<(int MusicId, int TimeOffset), int> histogram = BuildMatchHistogram(rawMatches);
+       Dictionary<(int MusicId, int OffsetBin), int> histogram = BuildMatchHistogram(rawMatches);
        
         List<HistogramResult> bestPerMusic = histogram
             .GroupBy(kv => kv.Key.MusicId)
             .Select(g => new HistogramResult
             {
                 MusicId = g.Key,
-                BestCount = g.Max(kv => kv.Value),
+                BestCount = ComputeBestCountWithTolerance(g, OFFSET_TOLERANCE_BINS),
             })
             .OrderByDescending(x => x.BestCount)
             .ToList();

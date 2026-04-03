@@ -20,7 +20,7 @@ public class AppDB : DbContext
         builder.Entity<MusicEntity>().HasKey(m => m.Id);
         builder.Entity<AlbumEntity>().HasKey(a => a.Id);
         builder.Entity<ArtistEntity>().HasKey(ar => ar.Id);
-        builder.Entity<FingerprintEntity>().HasKey(f =>  new { f.Token, f.AnchorTime });
+        builder.Entity<FingerprintEntity>().HasKey(f =>  new { f.Token, f.MusicId, f.AnchorTime });
 
 
         builder.Entity<MusicEntity>()
