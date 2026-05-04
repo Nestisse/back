@@ -14,5 +14,18 @@ public abstract class GenericRepository<TEntity> where TEntity : class
         Set = Context.Set<TEntity>();
     }
 
+    // Méthode générique à utiliser dans les classes filles
+    public virtual async Task<TEntity> Insert(TEntity entity)
+    {
+        await Set.AddAsync(entity);
+        await Context.SaveChangesAsync();
+        return entity;
+    }
+
+    public virtual async Task AddRangeAsync(IEnumerable<TEntity> entities)
+    {
+        await Set.AddRangeAsync(entities);
+        await Context.SaveChangesAsync();
+    }
 
 }

@@ -44,6 +44,12 @@ public class StubFingerprintRepository : IFingerprintsRepository<FingerprintEnti
         return Task.CompletedTask;
     }
 
+    public Task AddRangeAsync(List<FingerprintEntity> fingerprints)
+    {
+        _fingerprints.AddRange(fingerprints);
+        return Task.CompletedTask;
+    }
+
     private static List<FingerprintEntity> LoadFromCsv(string csvPath)
     {
         return StubCsvLoader.Load(
@@ -53,7 +59,7 @@ public class StubFingerprintRepository : IFingerprintsRepository<FingerprintEnti
             parts => new FingerprintEntity
             {
                 MusicId = int.Parse(parts[0], CultureInfo.InvariantCulture),
-                Token = long.Parse(parts[1], CultureInfo.InvariantCulture),
+                Token = UInt32.Parse(parts[1], CultureInfo.InvariantCulture),
                 AnchorTime = int.Parse(parts[2], CultureInfo.InvariantCulture)
             });
     }

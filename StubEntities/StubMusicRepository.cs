@@ -24,6 +24,12 @@ public class StubMusicRepository : IMusicRepository<MusicEntity>
         return Task.FromResult<MusicEntity?>(music);
     }
 
+    public Task<MusicEntity?> GetByTitleAndAlbumAsync(string title, int albumId)
+    {
+        var music = _musics.FirstOrDefault(m => m.Title == title && m.AlbumId == albumId);
+        return Task.FromResult<MusicEntity?>(music);
+    }
+
     public Task<MusicEntity?> Insert(MusicEntity music)
     {
         var newId = _musics.Count == 0 ? 1 : _musics.Max(m => m.Id) + 1;

@@ -14,11 +14,16 @@ public static class ServicesExtensions
     {
         services.AddAutoMapper(cfg => { }, typeof(MusicProfile), typeof(AlbumProfile), typeof(ArtistProfile));
 
+        services.AddScoped<IArtistRepository, ArtistRepository>();
+        services.AddScoped<IAlbumRepository, AlbumRepository>();
+        services.AddScoped<IFeaturingArtistRepository, FeaturingArtistRepository>();
+
         services.AddScoped<IMusicRepository<MusicEntity>, MusicRepository>();
         services.AddScoped<IMusicRepository<MusicDto>, MusicService>();
         services.AddScoped<IFingerprintsRepository<FingerprintEntity>, FingerprintRepository>();
         services.AddScoped<IMatcher<MatchQueryDto>, MatchingService>();
         services.AddScoped<IAuthService<RegisterDto, LoginDto>, AuthService>();
+        services.AddScoped<MusicService>();
 
         return services;
     }

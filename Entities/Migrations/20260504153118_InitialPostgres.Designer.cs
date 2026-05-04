@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Entities.Migrations
 {
     [DbContext(typeof(AppDB))]
-    [Migration("20260320164738_AddAuthWithIdentity")]
-    partial class AddAuthWithIdentity
+    [Migration("20260504153118_InitialPostgres")]
+    partial class InitialPostgres
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -36,16 +36,17 @@ namespace Entities.Migrations
                     b.Property<int>("ArtistId")
                         .HasColumnType("integer");
 
-                    b.Property<string>("CoverImageUrl")
-                        .IsRequired()
+                    b.Property<string>("CoverPath")
                         .HasColumnType("text");
-
-                    b.Property<int>("ReleaseYear")
-                        .HasColumnType("integer");
 
                     b.Property<string>("Title")
-                        .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
@@ -71,6 +72,21 @@ namespace Entities.Migrations
                     b.ToTable("Artists");
                 });
 
+            modelBuilder.Entity("Entities.FeaturingArtistEntity", b =>
+                {
+                    b.Property<int>("MusicId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ArtistId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("MusicId", "ArtistId");
+
+                    b.HasIndex("ArtistId");
+
+                    b.ToTable("FeaturingArtists");
+                });
+
             modelBuilder.Entity("Entities.FingerprintEntity", b =>
                 {
                     b.Property<long>("Token")
@@ -82,7 +98,7 @@ namespace Entities.Migrations
                     b.Property<int>("MusicId")
                         .HasColumnType("integer");
 
-                    b.HasKey("Token", "AnchorTime");
+                    b.HasKey("Token", "AnchorTime", "MusicId");
 
                     b.HasIndex("MusicId");
 
@@ -314,20 +330,43 @@ namespace Entities.Migrations
 
             modelBuilder.Entity("Entities.AlbumEntity", b =>
                 {
-                    b.HasOne("Entities.ArtistEntity", null)
+                    b.HasOne("Entities.ArtistEntity", "Artist")
                         .WithMany()
                         .HasForeignKey("ArtistId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Artist");
                 });
 
-            modelBuilder.Entity("Entities.FingerprintEntity", b =>
+            modelBuilder.Entity("Entities.FeaturingArtistEntity", b =>
                 {
-                    b.HasOne("Entities.MusicEntity", null)
+                    b.HasOne("Entities.ArtistEntity", "Artist")
+                        .WithMany()
+                        .HasForeignKey("ArtistId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Entities.MusicEntity", "Music")
                         .WithMany()
                         .HasForeignKey("MusicId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Artist");
+
+                    b.Navigation("Music");
+                });
+
+            modelBuilder.Entity("Entities.FingerprintEntity", b =>
+                {
+                    b.HasOne("Entities.MusicEntity", "Music")
+                        .WithMany()
+                        .HasForeignKey("MusicId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Music");
                 });
 
             modelBuilder.Entity("Entities.MusicEntity", b =>

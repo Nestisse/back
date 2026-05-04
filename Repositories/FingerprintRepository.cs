@@ -19,4 +19,11 @@ public class FingerprintRepository : GenericRepository<FingerprintEntity>, IFing
         await this.Set.AddRangeAsync(fingerprints);
         await Context.SaveChangesAsync();
     }
+
+    public async Task AddRangeAsync(List<FingerprintEntity> fingerprints)
+    {
+        await Context.AddRangeAsync(fingerprints);
+        await Context.SaveChangesAsync();
+    }
+
 }
