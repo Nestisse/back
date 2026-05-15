@@ -23,6 +23,8 @@ builder.Services.AddAppServices(useStubs);
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddAuthorization(options =>
+    options.AddPolicy("AdminOnly", policy => policy.RequireRole("Admin")));
 
 var app = builder.Build();
 
@@ -46,8 +48,10 @@ app.UseHttpsRedirection();
 if (!useStubs)
 {
     app.UseAuthentication();
-    app.UseAuthorization();
 }
+
+// Toujours actif pour que [Authorize] sur les endpoints protégés s'applique lorsque JWT est configuré.
+app.UseAuthorization();
 
 app.MapControllers();
 app.Run();

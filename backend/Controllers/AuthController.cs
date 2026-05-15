@@ -1,4 +1,4 @@
-using Dto;
+using Dto.Auth;
 using Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

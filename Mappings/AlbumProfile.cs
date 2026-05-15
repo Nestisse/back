@@ -1,5 +1,5 @@
 using AutoMapper;
-using Dto;
+using Dto.Music;
 using Entities;
 namespace Mappings;
 

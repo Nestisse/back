@@ -1,8 +1,8 @@
-namespace Dto;
+namespace Dto.Music.Requests;
 
-public class FingerprintDto
+public class FingerprintCreateItem
 {
     public long Token { get; set; }
+
     public int AnchorTime { get; set; }
-    public int MusicId { get; set; }
 }

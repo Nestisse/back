@@ -1,6 +1,9 @@
-using Dto;
+using Dto.Music;
+using Dto.Music.Requests;
 using Dto.Query;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Services;
 using Shared;
 
 
@@ -13,11 +16,17 @@ public class MusicController : ControllerBase
 {
     private readonly ILogger<MusicController> _logger;
     private readonly IMusicRepository<MusicDto> _musicRepository;
+    private readonly MusicCreationService _musicCreationService;
     private readonly IMatcher<MatchQueryDto> _matcher;
 
-    public MusicController(IMusicRepository<MusicDto> musicRepository, IMatcher<MatchQueryDto> matcher, ILogger<MusicController> logger)
+    public MusicController(
+        IMusicRepository<MusicDto> musicRepository,
+        MusicCreationService musicCreationService,
+        IMatcher<MatchQueryDto> matcher,
+        ILogger<MusicController> logger)
     {
         _musicRepository = musicRepository;
+        _musicCreationService = musicCreationService;
         _matcher = matcher;
         _logger = logger;
     }
@@ -66,11 +75,41 @@ public class MusicController : ControllerBase
         return Ok(music);
     }
 
+    [Authorize(Policy = "AdminOnly")]
     [HttpPost]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<ActionResult<MusicDto?>> InsertMusic([FromBody] MusicDto music)
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+    public async Task<ActionResult<MusicDto?>> CreateMusic([FromBody] MusicCreateRequest request)
     {
-        var insertedMusic = await _musicRepository.Insert(music);
-        return Ok(insertedMusic);
+        if (request.Fingerprints == null || request.Fingerprints.Count == 0)
+        {
+            return BadRequest(new { Error = "At least one fingerprint is required." });
+        }
+
+        try
+        {
+            var created = await _musicCreationService.CreateAsync(request);
+            return created == null
+                ? StatusCode(StatusCodes.Status500InternalServerError)
+                : Ok(created);
+        }
+        catch (ArgumentException ex)
+        {
+            _logger.LogWarning(ex, "Invalid music create request");
+            return BadRequest(new { Error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            _logger.LogError(ex, "Music creation failed");
+            return StatusCode(StatusCodes.Status500InternalServerError, new { Error = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unexpected error creating music");
+            return StatusCode(StatusCodes.Status500InternalServerError, new { Error = "An unexpected error occurred." });
+        }
     }
 }

@@ -24,6 +24,12 @@ public class StubArtistRepository : IArtistRepository<ArtistEntity>
         return Task.FromResult<ArtistEntity?>(artist);
     }
 
+    public Task<ArtistEntity?> GetByNameAsync(string name)
+    {
+        var artist = _artists.FirstOrDefault(a => a.Name == name);
+        return Task.FromResult<ArtistEntity?>(artist);
+    }
+
     public Task<ArtistEntity?> Insert(ArtistEntity artist)
     {
         var newId = _artists.Count == 0 ? 1 : _artists.Max(a => a.Id) + 1;

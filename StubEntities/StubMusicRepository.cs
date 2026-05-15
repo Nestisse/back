@@ -4,7 +4,7 @@ using Shared;
 
 namespace StubEntities;
 
-public class StubMusicRepository : IMusicRepository<MusicEntity>
+public class StubMusicRepository : IMusicPersistenceRepository<MusicEntity>
 {
     private readonly List<MusicEntity> _musics;
 
@@ -21,6 +21,12 @@ public class StubMusicRepository : IMusicRepository<MusicEntity>
     public Task<MusicEntity?> GetById(int id)
     {
         var music = _musics.FirstOrDefault(m => m.Id == id);
+        return Task.FromResult<MusicEntity?>(music);
+    }
+
+    public Task<MusicEntity?> GetByTitleAndAlbumAsync(string title, int albumId)
+    {
+        var music = _musics.FirstOrDefault(m => m.Title == title && m.AlbumId == albumId);
         return Task.FromResult<MusicEntity?>(music);
     }
 

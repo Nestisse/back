@@ -1,4 +1,4 @@
-using Dto;
+using Dto.Music;
 using Entities;
 using Microsoft.AspNetCore.Mvc;
 using Shared;

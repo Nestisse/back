@@ -21,6 +21,14 @@ public class AlbumRepository : GenericRepository<AlbumEntity>, IAlbumRepository<
             .FirstOrDefaultAsync(a => a.Id == id);
     }
 
+    public async Task<AlbumEntity?> GetByTitleAndArtistAsync(string title, int artistId)
+    {
+        return await Set
+            .Include(a => a.Musics)
+            .Include(a => a.Artist)
+            .FirstOrDefaultAsync(a => a.Title == title && a.ArtistId == artistId);
+    }
+
     public async Task<AlbumEntity?> Insert(AlbumEntity album)
     {
         var entity = await Set.AddAsync(album);

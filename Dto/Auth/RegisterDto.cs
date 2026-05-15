@@ -1,14 +1,18 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Dto;
+namespace Dto.Auth;
 
-public class LoginDto
+public class RegisterDto
 {
     [Required]
     [MinLength(1)]
     public required string Username { get; set; }
 
     [Required]
-    [MinLength(1)]
+    [EmailAddress]
+    public required string Email { get; set; }
+
+    [Required]
+    [MinLength(8)]
     public required string Password { get; set; }
 }

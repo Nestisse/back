@@ -1,7 +1,8 @@
-using Dto;
+using AutoMapper;
+using Dto.Music;
 using Entities;
 using Shared;
-using AutoMapper;
+
 namespace Services;
 
 public class MusicService : IMusicRepository<MusicDto>
@@ -19,12 +20,5 @@ public class MusicService : IMusicRepository<MusicDto>
     {
         var musicEntity = await _musicRepository.GetById(id);
         return musicEntity == null ? null : _mapper.Map<MusicDto>(musicEntity);
-    }
-
-    public async Task<MusicDto?> Insert(MusicDto music)
-    {
-        var musicEntity = _mapper.Map<MusicEntity>(music);
-        var insertedEntity = await _musicRepository.Insert(musicEntity);
-        return insertedEntity == null ? null : _mapper.Map<MusicDto>(insertedEntity);
     }
 }
