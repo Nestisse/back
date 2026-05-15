@@ -58,19 +58,10 @@ public class AuthService : IAuthService<RegisterDto, LoginDto>
         return result;
     }
 
-    public async Task<string?> LoginAsync(LoginDto model)
-    {
-        var user = await _signInManager.UserManager.FindByNameAsync(model.Username);
-        if (user == null) { return null; }
+    public async Task<string?> LoginAsync(LoginDto model) => await LoginBase(model);
 
-        var result = await _signInManager.CheckPasswordSignInAsync(user, model.Password, lockoutOnFailure: true);
-        if (!result.Succeeded) { return null; }
-
-        var claims = await BuildClaimsAsync(user);
-        var token = BuildToken(claims);
-
-        return new JwtSecurityTokenHandler().WriteToken(token);
-    }
+    public async Task<string?> LoginAdminAsync(LoginDto model) =>
+        await LoginBase(model, user => _signInManager.UserManager.IsInRoleAsync(user, Role.Admin.ToString()));
 
     public async Task<IdentityResult> PromoteToAdminAsync(string username)
     {
@@ -97,7 +88,7 @@ public class AuthService : IAuthService<RegisterDto, LoginDto>
         return claims;
     }
 
-    private JwtSecurityToken BuildToken(List<Claim> claims)
+    private async Task<JwtSecurityToken> BuildToken(List<Claim> claims)
     {
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Secret"]!));
         var expireMinutes = _configuration.GetValue("Jwt:ExpireMinutes", 60);
@@ -107,5 +98,25 @@ public class AuthService : IAuthService<RegisterDto, LoginDto>
             claims: claims,
             signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256)
         );
+    }
+
+    private async Task<string?> LoginBase(LoginDto model, Func<IdentityUser, Task<bool>>? extraCheck = null)
+    {
+        var user = await _signInManager.UserManager.FindByNameAsync(model.Username);
+        if (user == null) { return null; }
+
+        var result = await _signInManager.CheckPasswordSignInAsync(user, model.Password, lockoutOnFailure: true);
+        if (!result.Succeeded) { return null; }
+
+        if (extraCheck != null && !await extraCheck(user)) { return null; }
+
+        return await BuildTokenForUser(user);
+    }
+
+    private async Task<string?> BuildTokenForUser(IdentityUser user)
+    {
+        var claims = await BuildClaimsAsync(user);
+        var token = await BuildToken(claims);
+        return new JwtSecurityTokenHandler().WriteToken(token);
     }
 }

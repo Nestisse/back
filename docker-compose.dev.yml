@@ -60,6 +60,7 @@ services:
       Admin__Username: ${ADMIN_ACCOUNT_USERNAME}
       Admin__Password: ${ADMIN_ACCOUNT_PASSWORD}
       Stub__Enabled: ${STUB_ENABLED:-true}
+      Cors__AllowedHosts: ${CORS_ALLOWED_HOSTS}
     depends_on:
       postgres:
         condition: service_healthy
