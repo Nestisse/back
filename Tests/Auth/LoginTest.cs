@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Moq;
+using Dto;
 using Services;
 using Shared;
 using FluentAssertions;

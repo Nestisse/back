@@ -9,5 +9,8 @@ public class AlbumProfile : Profile
     {
         CreateMap<AlbumEntity, AlbumDto>();
         CreateMap<AlbumDto, AlbumEntity>();
+
+        CreateMap<AlbumEntity, AlbumWithMusicsDto>();
+        CreateMap<MusicEntity, MusicSummaryDto>();
     }
 }

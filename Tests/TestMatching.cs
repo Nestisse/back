@@ -70,7 +70,9 @@ public class TestMatching
         {
             new QueryFingerprintDto { Token = 2001, AnchorTime = 100 },
             new QueryFingerprintDto { Token = 2002, AnchorTime = 200 },
-            new QueryFingerprintDto { Token = 2003, AnchorTime = 300 }
+            new QueryFingerprintDto { Token = 2003, AnchorTime = 300 },
+            new QueryFingerprintDto { Token = 2004, AnchorTime = 400 },
+            new QueryFingerprintDto { Token = 2005, AnchorTime = 500 }
         };
 
         var query = new MatchQueryDto { Fingerprints = queryFingerprints };
@@ -130,7 +132,7 @@ public class TestMatching
     [Fact]
     public async Task FindBestMatch_WithSharedFingerprintsAndCloseScores_ReturnsNull()
     {
-        // Arrange: same tokens present on 2 musics with close scores (12 vs 10 => ratio 1.2)
+        // Arrange: same tokens present on 2 musics with close scores.
         var queryFingerprints = new List<QueryFingerprintDto>
         {
             new QueryFingerprintDto { Token = 7101, AnchorTime = 100 },
@@ -152,7 +154,7 @@ public class TestMatching
         // Act
         var result = await _matchingService.FindBestMatch(query);
 
-        // Assert
+        // Assert — scores trop proches : ratio gagnant / second < MinimumWinnerRatio
         Assert.Null(result);
     }
 

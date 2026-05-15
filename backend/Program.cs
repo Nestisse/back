@@ -4,15 +4,22 @@ using backend.Extensions;
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddEnvironmentVariables();
 
+var useStubs = builder.Configuration.GetValue<bool>("Stub:Enabled");
+
 builder.Services.AddDataProtection()
     .PersistKeysToFileSystem(new DirectoryInfo(builder.Configuration["DataProtection:KeyPath"] ?? throw new InvalidOperationException("Data Protection key path is not configured.")));
 
-builder.Services
-    .AddDatabase(builder.Configuration)
-    .AddIdentityConfig()
-    .AddJwtAuth(builder.Configuration)
-    .AddAppServices()
-    .AddSwaggerWithJwt();
+builder.Services.AddSwaggerWithJwt();
+
+if (!useStubs)
+{
+    builder.Services
+        .AddDatabase(builder.Configuration)
+        .AddIdentityConfig()
+        .AddJwtAuth(builder.Configuration);
+}
+
+builder.Services.AddAppServices(useStubs);
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -28,12 +35,19 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-await app.Services.MigrateDatabaseAsync();
-await app.Services.SeedRolesAsync();
-await app.Services.SeedAdminAsync(app.Configuration, app.Logger);
+if (!useStubs)
+{
+    await app.Services.SeedRolesAsync();
+    await app.Services.SeedAdminAsync(app.Configuration, app.Logger);
+}
 
 app.UseHttpsRedirection();
-app.UseAuthentication();
-app.UseAuthorization();
+
+if (!useStubs)
+{
+    app.UseAuthentication();
+    app.UseAuthorization();
+}
+
 app.MapControllers();
 app.Run();

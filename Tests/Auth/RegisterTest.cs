@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
 using Moq;
+using Dto;
 using Services;
 using Shared;
 

@@ -13,10 +13,4 @@ public static class DatabaseExtensions
         return services;
     }
 
-    public static async Task MigrateDatabaseAsync(this IServiceProvider services)
-    {
-        using var scope = services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDB>();
-        await db.Database.MigrateAsync();
-    }
 }

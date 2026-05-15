@@ -1,103 +1,202 @@
 ﻿using Shared;
 using Dto.Query;
+using Dto;
 using Entities;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Configuration;
+
 namespace Services;
 
 public class MatchingService : IMatcher<MatchQueryDto>
 {
+    // the music with most matches must have at least 5 matches, to be accepted.
+    private const int DefaultMinimumScore = 5;
+
     // the music with most matches must have at least 1.5x more matches than the second best, to be accepted.
-    private readonly double MIN_CONFIDENCE_RATIO = 1.5;
+    private const double DefaultMinimumWinnerRatio = 1.5;
+
     private readonly IFingerprintsRepository<FingerprintEntity> _fingerprintsRepository;
     private readonly ILogger<MatchingService> _logger;
+    private readonly int _minimumScore;
+    private readonly double _minimumWinnerRatio;
 
-    public MatchingService(IFingerprintsRepository<FingerprintEntity> fingerprintsRepository, ILogger<MatchingService> logger)
+    public MatchingService(
+        IFingerprintsRepository<FingerprintEntity> fingerprintsRepository,
+        ILogger<MatchingService> logger,
+        IConfiguration? configuration = null)
     {
         _fingerprintsRepository = fingerprintsRepository;
         _logger = logger;
+        var section = configuration?.GetSection("Matching");
+        _minimumScore = section?.GetValue<int?>("MinimumScore") ?? DefaultMinimumScore;
+        _minimumWinnerRatio = section?.GetValue<double?>("MinimumWinnerRatio") ?? DefaultMinimumWinnerRatio;
     }
     public async Task<int?> FindBestMatch(MatchQueryDto query)
     {
         _logger.LogInformation("Start matching - query fingerprints: {FingerprintCount}", query.Fingerprints.Count);
+        if (query.Fingerprints == null || query.Fingerprints.Count == 0)
+        {
+            _logger.LogWarning("Empty query fingerprints.");
+            return null;
+        }
+
         List<long> queryHashes = query.Fingerprints.Select(f => f.Token).ToList();
 
         List<FingerprintEntity> dbFingerprints = await _fingerprintsRepository.GetMatches(queryHashes);
         _logger.LogInformation("Candidate DB fingerprints: {FingerprintCount}", dbFingerprints.Count);
 
-        List<RawMatch> rawMatches = (from dbFp in dbFingerprints
-                                     join queryFp in query.Fingerprints
-                                     on dbFp.Token equals queryFp.Token
-                                     select new RawMatch
-                                     {
-                                         MusicId = dbFp.MusicId,
-                                         DbAnchorTime = dbFp.AnchorTime,
-                                         QueryAnchorTime = queryFp.AnchorTime
-                                     }).ToList();
-        _logger.LogInformation("Raw matches built: {MatchCount}", rawMatches.Count);
-
-
-        if (rawMatches == null || rawMatches.Count == 0)
+        if (dbFingerprints.Count == 0)
         {
-            _logger.LogWarning("No raw matches found.");
+            _logger.LogWarning("No candidate DB fingerprints found.");
             return null;
         }
 
-        return FindBestMatchFromRawMatches(rawMatches);
+        return FindBestMatchVoteBased(dbFingerprints, query.Fingerprints);
     }
 
-    private Dictionary<(int MusicId, int TimeOffset), int> BuildMatchHistogram(List<RawMatch> rawMatches)
+    private int? FindBestMatchVoteBased(List<FingerprintEntity> dbFingerprints, List<QueryFingerprintDto> queryFingerprints)
     {
-        var histogram = new Dictionary<(int MusicId, int TimeOffset), int>();
+        var bestMusicId = (int?)null;
+        var bestScore = 0;
+        var runnerUpScore = 0;
 
-        foreach (RawMatch match in rawMatches)
+        foreach (var group in dbFingerprints.GroupBy(fp => fp.MusicId))
         {
-            var timeOffset = match.DbAnchorTime - match.QueryAnchorTime;
-            var key = (match.MusicId, timeOffset);
+            var refFingerprints = group.ToList();
+            var score = ScoreMatchVoteBased(refFingerprints, queryFingerprints);
 
-            if (histogram.ContainsKey(key))
+            if (score > bestScore)
             {
-                histogram[key]++;
+                runnerUpScore = bestScore;
+                bestScore = score;
+                bestMusicId = group.Key;
             }
-            else
+            else if (score > runnerUpScore)
             {
-                histogram[key] = 1;
+                runnerUpScore = score;
             }
         }
-        return histogram;
-    }
 
-    private int? FindBestMatchFromRawMatches(List<RawMatch> rawMatches)
-    {
-        Dictionary<(int MusicId, int TimeOffset), int> histogram = BuildMatchHistogram(rawMatches);
+        _logger.LogInformation("Best match: MusicId={MusicId}, Score={Score}, RunnerUpScore={RunnerUpScore}",
+            bestMusicId, bestScore, runnerUpScore);
 
-        List<HistogramResult> bestPerMusic = histogram
-            .GroupBy(kv => kv.Key.MusicId)
-            .Select(g => new HistogramResult
-            {
-                MusicId = g.Key,
-                BestCount = g.Max(kv => kv.Value),
-            })
-            .OrderByDescending(x => x.BestCount)
-            .ToList();
+        if (bestScore == 0)
+            return null;
 
-        HistogramResult winner = bestPerMusic[0];
-        HistogramResult? runnerUp = bestPerMusic.Count > 1 ? bestPerMusic[1] : null;
-
-        _logger.LogInformation("Winner: MusicId={MusicId}, BestCount={BestCount}", winner.MusicId, winner.BestCount);
-        if (runnerUp != null)
-            _logger.LogInformation("Runner-up: MusicId={MusicId}, BestCount={BestCount}", runnerUp.MusicId, runnerUp.BestCount);
-
-        double ratio = runnerUp == null ? double.MaxValue : (double)winner.BestCount / runnerUp.BestCount;
-        _logger.LogInformation("Confidence ratio: {ratio}", ratio.ToString("F2"));
-
-        if (ratio < MIN_CONFIDENCE_RATIO)
+        if (bestScore < _minimumScore)
         {
-            _logger.LogWarning("Rejected: ratio {ratio} < {MIN_CONFIDENCE_RATIO}", ratio.ToString("F2"), MIN_CONFIDENCE_RATIO);
+            _logger.LogWarning("Rejected: score {Score} < {MinimumScore}", bestScore, _minimumScore);
             return null;
         }
 
-        return winner.MusicId;
+        if (runnerUpScore <= 0)
+        {
+            _logger.LogInformation("No runner-up candidate; score threshold already satisfied.");
+            return bestMusicId;
+        }
+
+        var ratio = (double)bestScore / runnerUpScore;
+        _logger.LogInformation("Winner vs runner-up ratio: {Ratio:F2}", ratio);
+
+        if (ratio < _minimumWinnerRatio)
+        {
+            _logger.LogWarning("Rejected: ratio {Ratio:F2} < {MinimumWinnerRatio}",
+                ratio, _minimumWinnerRatio);
+            return null;
+        }
+
+        return bestMusicId;
     }
 
+    private static int ScoreMatchVoteBased(List<FingerprintEntity> reference, List<QueryFingerprintDto> query)
+    {
+        if (reference.Count == 0 || query.Count == 0)
+            return 0;
+
+        // Build inverted index: token -> anchor times in reference.
+        var index = new Dictionary<long, List<int>>(capacity: reference.Count);
+        foreach (var fp in reference)
+        {
+            if (!index.TryGetValue(fp.Token, out var times))
+            {
+                times = new List<int>();
+                index[fp.Token] = times;
+            }
+            times.Add(fp.AnchorTime);
+        }
+
+        // Remove very common tokens ("audio stop words") that create false positives.
+        var tooCommon = Math.Max(200, reference.Count / 150);
+        foreach (var kv in index)
+        {
+            if (kv.Value.Count > tooCommon)
+            {
+                kv.Value.Clear();
+            }
+        }
+
+        var offsetBinCount = new Dictionary<int, int>(capacity: query.Count);
+        var bestBinVotes = 0;
+        var bestBin = 0;
+        const int offsetQuantization = 2;
+
+        // First pass: coarse vote on quantized offsets.
+        foreach (var fpq in query)
+        {
+            if (!index.TryGetValue(fpq.Token, out var times) || times.Count == 0)
+                continue;
+
+            var maxUse = times.Count > 120 ? 12 : 28;
+            var limit = Math.Min(times.Count, maxUse);
+
+            for (var i = 0; i < limit; i++)
+            {
+                var off = times[i] - fpq.AnchorTime;
+                var bin = off / offsetQuantization;
+
+                offsetBinCount.TryGetValue(bin, out var c);
+                c++;
+                offsetBinCount[bin] = c;
+
+                if (c > bestBinVotes)
+                {
+                    bestBinVotes = c;
+                    bestBin = bin;
+                }
+            }
+        }
+
+        if (bestBinVotes == 0)
+            return 0;
+
+        // Second pass: exact offsets near the best coarse alignment.
+        var bestExact = 0;
+        var offsetCount = new Dictionary<int, int>(capacity: query.Count);
+        foreach (var fpq in query)
+        {
+            if (!index.TryGetValue(fpq.Token, out var times) || times.Count == 0)
+                continue;
+
+            var maxUse = times.Count > 120 ? 12 : 28;
+            var limit = Math.Min(times.Count, maxUse);
+
+            for (var i = 0; i < limit; i++)
+            {
+                var off = times[i] - fpq.AnchorTime;
+                var bin = off / offsetQuantization;
+                if (Math.Abs(bin - bestBin) > 1)
+                    continue;
+
+                offsetCount.TryGetValue(off, out var c);
+                c++;
+                offsetCount[off] = c;
+
+                if (c > bestExact)
+                    bestExact = c;
+            }
+        }
+
+        return bestExact;
+    }
 
 }

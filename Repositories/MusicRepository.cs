@@ -1,5 +1,6 @@
-﻿using Shared;
+using Shared;
 using Entities;
+using Microsoft.EntityFrameworkCore;
 namespace Repositories;
 
 public class MusicRepository : GenericRepository<MusicEntity>, IMusicRepository<MusicEntity>
@@ -8,7 +9,11 @@ public class MusicRepository : GenericRepository<MusicEntity>, IMusicRepository<
 
     public async Task<MusicEntity?> GetById(int id)
     {
-       return await this.Set.FindAsync(id);
+       return await Set
+           .Include(m => m.Album)
+           .ThenInclude(a => a!.Artist)
+           .Include(m => m.FeaturingArtists)
+           .FirstOrDefaultAsync(m => m.Id == id);
     }
 
     public async Task<MusicEntity?> Insert(MusicEntity music)

@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using Entities;
 using Shared;
 
@@ -10,7 +10,7 @@ public class StubMusicRepository : IMusicRepository<MusicEntity>
 
     public StubMusicRepository()
     {
-        _musics = LoadFromCsv(StubCsvPathResolver.ResolveCsvPath("Musics", "musics.csv"));
+        _musics = StubCatalog.Instance.Musics;
     }
 
     public StubMusicRepository(string csvPath)
@@ -37,15 +37,13 @@ public class StubMusicRepository : IMusicRepository<MusicEntity>
         return StubCsvLoader.Load(
             csvPath,
             "Id",
-            3,
+            4,
             parts => new MusicEntity
             {
                 Id = int.Parse(parts[0], CultureInfo.InvariantCulture),
                 Title = parts[1],
-                Duration = float.Parse(parts[2], CultureInfo.InvariantCulture),
-                AlbumId = parts.Length >= 4
-                    ? int.Parse(parts[3], CultureInfo.InvariantCulture)
-                    : 0
+                Duration = (int)Math.Round(float.Parse(parts[2], CultureInfo.InvariantCulture)),
+                AlbumId = int.Parse(parts[3], CultureInfo.InvariantCulture)
             });
     }
 
