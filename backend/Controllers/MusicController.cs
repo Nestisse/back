@@ -1,6 +1,7 @@
 using Dto.Music;
 using Dto.Music.Requests;
 using Dto.Query;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Services;
 using Shared;
@@ -74,9 +75,12 @@ public class MusicController : ControllerBase
         return Ok(music);
     }
 
+    [Authorize(Policy = "AdminOnly")]
     [HttpPost]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<MusicDto?>> CreateMusic([FromBody] MusicCreateRequest request)
     {
