@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Entities.Migrations
 {
     [DbContext(typeof(AppDB))]
-    [Migration("20260320164738_AddAuthWithIdentity")]
-    partial class AddAuthWithIdentity
+    [Migration("20260512135539_InitialMigrations")]
+    partial class InitialMigrations
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -24,6 +24,21 @@ namespace Entities.Migrations
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("ArtistEntityMusicEntity", b =>
+                {
+                    b.Property<int>("FeaturedOnMusicsId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("FeaturingArtistsId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("FeaturedOnMusicsId", "FeaturingArtistsId");
+
+                    b.HasIndex("FeaturingArtistsId");
+
+                    b.ToTable("MusicFeaturingArtists", (string)null);
+                });
 
             modelBuilder.Entity("Entities.AlbumEntity", b =>
                 {
@@ -38,14 +53,16 @@ namespace Entities.Migrations
 
                     b.Property<string>("CoverImageUrl")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
 
                     b.Property<int>("ReleaseYear")
                         .HasColumnType("integer");
 
                     b.Property<string>("Title")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
 
                     b.HasKey("Id");
 
@@ -64,7 +81,8 @@ namespace Entities.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
 
                     b.HasKey("Id");
 
@@ -102,12 +120,13 @@ namespace Entities.Migrations
                     b.Property<int>("AlbumId")
                         .HasColumnType("integer");
 
-                    b.Property<float>("Duration")
-                        .HasColumnType("real");
+                    b.Property<int>("Duration")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Title")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.HasKey("Id");
 
@@ -312,28 +331,47 @@ namespace Entities.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
-            modelBuilder.Entity("Entities.AlbumEntity", b =>
+            modelBuilder.Entity("ArtistEntityMusicEntity", b =>
                 {
+                    b.HasOne("Entities.MusicEntity", null)
+                        .WithMany()
+                        .HasForeignKey("FeaturedOnMusicsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("Entities.ArtistEntity", null)
                         .WithMany()
-                        .HasForeignKey("ArtistId")
+                        .HasForeignKey("FeaturingArtistsId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Entities.AlbumEntity", b =>
+                {
+                    b.HasOne("Entities.ArtistEntity", "Artist")
+                        .WithMany("Albums")
+                        .HasForeignKey("ArtistId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Artist");
+                });
+
             modelBuilder.Entity("Entities.FingerprintEntity", b =>
                 {
-                    b.HasOne("Entities.MusicEntity", null)
+                    b.HasOne("Entities.MusicEntity", "Music")
                         .WithMany()
                         .HasForeignKey("MusicId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Music");
                 });
 
             modelBuilder.Entity("Entities.MusicEntity", b =>
                 {
                     b.HasOne("Entities.AlbumEntity", "Album")
-                        .WithMany()
+                        .WithMany("Musics")
                         .HasForeignKey("AlbumId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -390,6 +428,16 @@ namespace Entities.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Entities.AlbumEntity", b =>
+                {
+                    b.Navigation("Musics");
+                });
+
+            modelBuilder.Entity("Entities.ArtistEntity", b =>
+                {
+                    b.Navigation("Albums");
                 });
 #pragma warning restore 612, 618
         }

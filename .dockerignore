@@ -1,0 +1,8 @@
+**/bin/
+**/obj/
+.git/
+.idea/
+.vscode/
+.cursor/
+msbuild.binlog
+backend.sln.DotSettings.user

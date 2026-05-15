@@ -1,13 +1,29 @@
 using System;
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Entities;
 
 public class AlbumEntity
 {
     public int Id { get; set; }
-    public string Title { get; set; }
-    public int ArtistId { get; set; }
-    public string CoverImageUrl { get; set; } 
 
+    [Required]
+    [StringLength(160, MinimumLength = 1)]
+    public string Title { get; set; } = string.Empty;
+
+    [ForeignKey(nameof(Artist))]
+    public int ArtistId { get; set; }
+
+    [StringLength(2048)]
+    public string CoverImageUrl { get; set; } = string.Empty;
+
+    [Range(1800, 3000)]
     public int ReleaseYear { get; set; }
+
+    [InverseProperty(nameof(ArtistEntity.Albums))]
+    public ArtistEntity? Artist { get; set; }
+
+    [InverseProperty(nameof(MusicEntity.Album))]
+    public List<MusicEntity> Musics { get; set; } = new();
 }

@@ -18,30 +18,9 @@ public class AppDB : IdentityDbContext<IdentityUser, IdentityRole, string>
     {
         base.OnModelCreating(builder);
 
-        builder.Entity<MusicEntity>().HasKey(m => m.Id);
-        builder.Entity<AlbumEntity>().HasKey(a => a.Id);
-        builder.Entity<ArtistEntity>().HasKey(ar => ar.Id);
-        builder.Entity<FingerprintEntity>().HasKey(f => new { f.Token, f.AnchorTime });
-
-
         builder.Entity<MusicEntity>()
-            .HasOne(m => m.Album)
-            .WithMany()
-            .HasForeignKey(m => m.AlbumId);
-
-        builder.Entity<AlbumEntity>()
-            .HasOne<ArtistEntity>()
-            .WithMany()
-            .HasForeignKey(a => a.ArtistId);
-
-        builder.Entity<ArtistEntity>()
-            .HasMany<AlbumEntity>()
-            .WithOne()
-            .HasForeignKey(a => a.ArtistId);
-
-        builder.Entity<FingerprintEntity>()
-            .HasOne<MusicEntity>()
-            .WithMany()
-            .HasForeignKey(f => f.MusicId);
+            .HasMany(m => m.FeaturingArtists)
+            .WithMany(a => a.FeaturedOnMusics)
+            .UsingEntity(j => j.ToTable("MusicFeaturingArtists"));
     }
 }

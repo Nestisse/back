@@ -1,98 +1,168 @@
-# back
+# Backend — API music / fingerprints
 
+API ASP.NET Core (API REST) avec PostgreSQL, identité JWT, et endpoint de matching de fingerprints audio.
 
+## Prérequis
 
-## Getting started
+- [.NET SDK 10](https://dotnet.microsoft.com/download)
+- PostgreSQL 16 pour une exécution hors Docker (`appsettings.*` ou chaîne de connexion locale)
+- [Docker Compose](https://docs.docker.com/compose/) pour l’exécution conteneurisée
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## Structure du dépôt
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+| Dossier / projet | Rôle |
+|------------------|------|
+| `backend/` | Point d’entrée web (`Program.cs`), contrôleurs, extensions DI |
+| `Entities/` | Modèle EF Core, migrations (`AppDB`) |
+| `DbSeedRunner/` | Job console de seed des données métier depuis CSV |
+| `Services/` | Logique métier (auth, matching, etc.) |
+| `Repositories/` | Accès données (implémentation “réelle”) |
+| `StubEntities/` | Données de dev en mémoire (CSV sous `StubEntities/Data/`) |
+| `Dto/`, `Shared/`, `Mappings/` | DTOs, interfaces, profiles AutoMapper |
+| `Tests/` | Tests xUnit |
 
-## Add your files
+## Configuration
 
-* [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+Copier `.env.example` vers `.env`, puis ajuster les valeurs.
 
+Variables notables :
+
+| Variable | Rôle |
+|----------|------|
+| `POSTGRES_*` | Connexion PostgreSQL pour Docker |
+| `JWT_SECRET`, `JWT_EXPIRATION_MINUTES` | JWT |
+| `DATA_PROTECTION_KEY_PATH` | Dossier des clés DataProtection (persisté sur le backend en dev via volume) |
+| `ADMIN_ACCOUNT_*` | Compte seed admin |
+| `STUB_ENABLED` | `true` = stubs CSV/mémoire + pas de PostgreSQL/auth obligatoires ; `false` = Postgres + repositories + matching réel |
+| `SEED_APP_DATA_FROM_CSV` | Active le service `db-seed-app-data` pour injecter les données métier depuis CSV |
+| `SEED_FINGERPRINT_SQL_TIMEOUT_SECONDS` | Timeout SQL (s) du merge fingerprints dans `DbSeedRunner` (`0` = illimité) |
+
+En dotnet, ces variables suivent aussi la convention ASP.NET : doubles underscores → sections (`Jwt__Secret` → `Jwt:Secret`).
+
+### Matching (`MatchingService`)
+
+Définir dans `appsettings*.json` (ou équivalent environnement : `Matching__MinimumScore`, `Matching__MinimumWinnerRatio`) :
+
+| Clé | Rôle |
+|-----|------|
+| `Matching:MinimumScore` | Score minimum du meilleur candidat ; en dessous, retour `null` (défaut : 5) |
+| `Matching:MinimumWinnerRatio` | Le meilleur score doit être au moins ce multiple du second meilleur ; sinon retour `null` (défaut : 1.5). Si aucune autre musique n’a de score : acceptation sur le seuil seul |
+
+La fonction C++ équivalente est `match_passes_acceptance` dans `fingerprint-cpp-lib/include/fingerprint/match.hpp`.
+
+## Lancer avec Docker
+
+**Développement** (`docker-compose.dev.yml`) — build local, volumes séparés, Swagger en `Development` :
+
+```bash
+docker compose -f docker-compose.dev.yml --env-file .env up --build
 ```
-cd existing_repo
-git remote add origin https://gitlab.isima.fr/zzazzam/back.git
-git branch -M master
-git push -uf origin master
+
+- API : [http://localhost:55455](http://localhost:55455)  
+- Swagger UI : [http://localhost:55455/swagger](http://localhost:55455/swagger)  
+- Postgres exposé sur le host : `localhost:55456`
+
+Le service `postgres` a un healthcheck, puis la chaîne de bootstrap s’exécute avant l’API :
+- `db-apply-migrations` applique les migrations EF
+- `db-seed-app-data` seed les données métier (artists/albums/musics/fingerprints)
+- `shazzamaleykum_backend` démarre ensuite et seed uniquement l’Identity (roles/admin)
+
+**Production** (`docker-compose.yml`) — image registry, volumes distincts de ceux du dev.
+
+```bash
+docker compose --env-file .env up -d
 ```
 
-## Integrate with your tools
+Les volumes **dev** et **prod** ont des noms différents pour ne pas mélanger les données.
 
-* [Set up project integrations](https://gitlab.isima.fr/zzazzam/back/-/settings/integrations)
+## Lancer en local (sans Docker)
 
-## Collaborate with your team
+```bash
+dotnet restore
+dotnet run --project backend/backend.csproj
+```
 
-* [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+Configurer la chaîne Postgres ou définir `STUB_ENABLED=true` sans base réelle selon le besoin. En `Development`, Swagger est activé dans `backend/Program.cs`.
 
-## Test and Deploy
+## Stub vs mode “réel”
 
-Use the built-in continuous integration in GitLab.
+Contrôlé par `Stub:Enabled` (env `STUB__Enabled` / `STUB_ENABLED`).
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+- **Stub (`true`)** : données musiques/albums/artistes/fingerprints depuis `StubEntities/Data/**/*.csv`. Le matcher stub (`StubMatcher`) est aléatoire ; pour tester le matching, privilégier le mode sans stub.
+- **Réel (`false`)** : migrations EF via `db-apply-migrations`, seed app data via `db-seed-app-data`, seed Identity (roles/admin) côté backend, repositories EF, JWT, matching basé sur `MatchingService`.
 
-***
+## Données stub CSV (`StubEntities/Data`)
 
-# Editing this README
+Les données CSV de stub sont générées depuis [fingerprint-cpp-lib](../fingerprint-cpp-lib/README.md) à partir des `samples/**/album_metadata.json` + `.wav`.
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+Le générateur produit l’ensemble des fichiers attendus :
+- `Artists/artists.csv`
+- `Albums/albums.csv`
+- `Musics/musics.csv`
+- `Fingerprints/<MusicId>.csv`
 
-## Suggestions for a good README
+Contrat audio de référence: **WAV PCM mono 16-bit en 44.1 kHz**.
+Le backend ne resample pas; il suppose que les fingerprints de la base et les
+requêtes runtime proviennent du même contrat de génération.
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+Depuis le clone **à côté** de ce dépôt (`sae/back` et `sae/fingerprint-cpp-lib`) :
 
-## Name
-Choose a self-explaining name for your project.
+```bash
+cd ../fingerprint-cpp-lib
+cmake -S . -B build && cmake --build build -j
+python3 tools/generate_stub_data_from_samples.py \
+  --output-dir ../back/StubEntities/Data
+```
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+Le script est incrémental : il évite de régénérer les fingerprints inchangés via un cache sous `StubEntities/Data/.cache/`.
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+Forcer une régénération complète (par exemple après changement de l’algorithme de fingerprint) :
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+```bash
+cd ../fingerprint-cpp-lib
+python3 tools/generate_stub_data_from_samples.py \
+  --output-dir ../back/StubEntities/Data \
+  --force
+```
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+**Note importante** : ces fichiers nourrissent les **stubs en mémoire** et servent aussi au service `db-seed-app-data` quand `SEED_APP_DATA_FROM_CSV=true`.
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+## Migrations EF Core
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+Cible : projet `Entities`, context `AppDB`, projet de démarrage `backend`.
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+```bash
+make migration name=NomMigration
+```
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+La cible `migration` du `Makefile` force `Stub__Enabled=false` pendant la commande, afin que le projet de démarrage enregistre `AppDB` comme en production (sans quoi `dotnet ef` peut échouer à résoudre `DbContextOptions<AppDB>`).
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+Équivalent manuel :
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+```bash
+Stub__Enabled=false dotnet ef migrations add NomMigration \
+  --project Entities \
+  --startup-project backend \
+  --context AppDB
+```
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+Application des migrations sur une base existante (hors backend runtime) :
 
-## License
-For open source projects, say how it is licensed.
+```bash
+Stub__Enabled=false dotnet ef database update \
+  --project Entities \
+  --startup-project backend \
+  --context AppDB
+```
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+## Tests
 
+```bash
+dotnet test
+```
 
-## Makefile
-Use this command to create a migration.  
-Usage : make migrations name=<MIGRATION_NAME>
+En cas de souci MSBuild (pipes / plusieurs nœuds) :
+
+```bash
+dotnet test -m:1 /p:UseSharedCompilation=false
+```

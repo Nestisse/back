@@ -28,13 +28,12 @@ internal static class StubCsvLoader
 
         for (var index = startIndex; index < lines.Count; index++)
         {
-            var parts = lines[index].Split(',', StringSplitOptions.TrimEntries);
+            var parts = SplitCsvLine(lines[index]);
             if (parts.Length < minColumns)
             {
                 continue;
             }
 
-            items.Add(mapRow(parts));
             try
             {
                 var item = mapRow(parts);
@@ -47,5 +46,44 @@ internal static class StubCsvLoader
         }
 
         return items;
+    }
+
+    private static string[] SplitCsvLine(string line)
+    {
+        var fields = new List<string>();
+        var current = new System.Text.StringBuilder();
+        var inQuotes = false;
+
+        for (var i = 0; i < line.Length; i++)
+        {
+            var c = line[i];
+
+            if (c == '"')
+            {
+                if (inQuotes && i + 1 < line.Length && line[i + 1] == '"')
+                {
+                    current.Append('"');
+                    i++;
+                }
+                else
+                {
+                    inQuotes = !inQuotes;
+                }
+
+                continue;
+            }
+
+            if (c == ',' && !inQuotes)
+            {
+                fields.Add(current.ToString().Trim());
+                current.Clear();
+                continue;
+            }
+
+            current.Append(c);
+        }
+
+        fields.Add(current.ToString().Trim());
+        return fields.ToArray();
     }
 }

@@ -1,8 +1,11 @@
 using System.ComponentModel.DataAnnotations;
 
+namespace Dto;
+
 public class RegisterDto
 {
     [Required]
+    [MinLength(1)]
     public required string Username { get; set; }
 
     [Required]
@@ -10,5 +13,6 @@ public class RegisterDto
     public required string Email { get; set; }
 
     [Required]
+    [MinLength(8)]
     public required string Password { get; set; }
 }

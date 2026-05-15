@@ -15,6 +15,32 @@ services:
       timeout: 3s
       retries: 20
 
+  db-apply-migrations:
+    build:
+      context: .
+      dockerfile: Dockerfile.db-apply
+    environment:
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+      Stub__Enabled: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  db-seed-app-data:
+    build:
+      context: .
+      dockerfile: Dockerfile.db-seed
+    environment:
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+      Stub__Enabled: "false"
+      Seed__AppDataFromCsv: ${SEED_APP_DATA_FROM_CSV:-false}
+      Seed__FingerprintSqlTimeoutSeconds: ${SEED_FINGERPRINT_SQL_TIMEOUT_SECONDS:-0}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      db-apply-migrations:
+        condition: service_completed_successfully
+
   shazzamaleykum_backend:
     image: registry.isima.fr/zzazzam/backend:latest
     ports:
@@ -29,9 +55,14 @@ services:
       Admin__Email: ${ADMIN_ACCOUNT_EMAIL}
       Admin__Username: ${ADMIN_ACCOUNT_USERNAME}
       Admin__Password: ${ADMIN_ACCOUNT_PASSWORD}
+      Stub__Enabled: ${STUB_ENABLED:-false}
     depends_on:
       postgres:
         condition: service_healthy
+      db-apply-migrations:
+        condition: service_completed_successfully
+      db-seed-app-data:
+        condition: service_completed_successfully
     volumes:
       - shazzamaleykum_datakeys:/root/.aspnet/DataProtection-Keys
 

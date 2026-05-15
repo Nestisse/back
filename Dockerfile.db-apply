@@ -1,0 +1,20 @@
+FROM mcr.microsoft.com/dotnet/sdk:10.0
+WORKDIR /app
+
+COPY *slnx ./
+COPY dotnet-tools.json ./
+COPY Dto/*.csproj ./Dto/
+COPY Repositories/*.csproj ./Repositories/
+COPY Shared/*.csproj ./Shared/
+COPY Services/*.csproj ./Services/
+COPY backend/*.csproj ./backend/
+COPY Entities/*.csproj ./Entities/
+COPY Mappings/*.csproj ./Mappings/
+COPY StubEntities/*.csproj ./StubEntities/
+
+RUN dotnet restore backend/backend.csproj
+RUN dotnet tool restore
+
+COPY . ./
+
+ENTRYPOINT ["sh", "-c", "Stub__Enabled=false dotnet tool run dotnet-ef database update --startup-project backend --context AppDB --project Entities"]
