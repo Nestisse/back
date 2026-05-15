@@ -37,6 +37,13 @@ public static class IdentityExtensions
 
     public static async Task SeedAdminAsync(this IServiceProvider services, IConfiguration config, ILogger logger)
     {
+        var adminFromEnv = config.GetValue("Seed:AdminFromEnv", false);
+        if (!adminFromEnv)
+        {
+            logger.LogInformation("Admin account seed skipped: Seed:AdminFromEnv / Seed__AdminFromEnv is false.");
+            return;
+        }
+
         using var scope = services.CreateScope();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
         var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();

@@ -23,6 +23,8 @@ builder.Services.AddAppServices(useStubs);
 
 builder.Services.AddCorsPolicy(builder.Configuration["Cors:AllowedHosts"]?.Split(',') ?? Array.Empty<string>());
 
+builder.Services.AddEndpointHttpLogging();
+
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddAuthorization(options =>
@@ -39,7 +41,6 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-
 if (!useStubs)
 {
     await app.Services.SeedRolesAsync();
@@ -48,6 +49,8 @@ if (!useStubs)
 
 app.UseCors("AllowFrontend");
 app.UseHttpsRedirection();
+
+app.UseHttpLogging();
 
 if (!useStubs)
 {

@@ -32,7 +32,8 @@ Variables notables :
 | `POSTGRES_*` | Connexion PostgreSQL pour Docker |
 | `JWT_SECRET`, `JWT_EXPIRATION_MINUTES` | JWT |
 | `DATA_PROTECTION_KEY_PATH` | Dossier des clés DataProtection (persisté sur le backend en dev via volume) |
-| `ADMIN_ACCOUNT_*` | Compte seed admin |
+| `ADMIN_ACCOUNT_*` | Identifiants du compte admin robot (utilisés si `SEED_ADMIN_ACCOUNT=true`) |
+| `SEED_ADMIN_ACCOUNT` | `true` = au démarrage du backend, crée ou met à jour l’admin robot depuis `ADMIN_ACCOUNT_*` |
 | `STUB_ENABLED` | `true` = stubs CSV/mémoire + pas de PostgreSQL/auth obligatoires ; `false` = Postgres + repositories + matching réel |
 | `SEED_APP_DATA_FROM_CSV` | Active le service `db-seed-app-data` pour injecter les données métier depuis CSV |
 | `SEED_FINGERPRINT_SQL_TIMEOUT_SECONDS` | Timeout SQL (s) du merge fingerprints dans `DbSeedRunner` (`0` = illimité) |
