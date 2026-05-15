@@ -30,6 +30,12 @@ public class StubAlbumRepository : IAlbumRepository<AlbumEntity>
         return GetById(id);
     }
 
+    public Task<AlbumEntity?> GetByTitleAndArtistAsync(string title, int artistId)
+    {
+        var album = _albums.FirstOrDefault(a => a.Title == title && a.ArtistId == artistId);
+        return Task.FromResult<AlbumEntity?>(album);
+    }
+
     public Task<AlbumEntity?> Insert(AlbumEntity album)
     {
         var newId = _albums.Count == 0 ? 1 : _albums.Max(a => a.Id) + 1;

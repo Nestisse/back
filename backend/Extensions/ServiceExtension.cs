@@ -1,11 +1,13 @@
 using Entities;
 using Services;
-using Dto;
+using Dto.Auth;
+using Dto.Music;
 using Dto.Query;
 using Shared;
 using Mappings;
 using Repositories;
 using StubEntities;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace backend.Extensions;
 
@@ -15,9 +17,14 @@ public static class ServicesExtensions
     {
         services.AddAutoMapper(cfg => { }, typeof(MusicProfile), typeof(AlbumProfile), typeof(ArtistProfile));
 
-        services.AddScoped<IMusicRepository<MusicEntity>>(sp =>
+        services.AddScoped<IMusicPersistenceRepository<MusicEntity>>(sp =>
             useStubs ? new StubMusicRepository() : ActivatorUtilities.CreateInstance<MusicRepository>(sp));
-        services.AddScoped<IMusicRepository<MusicDto>, MusicService>();
+        services.AddScoped<IMusicRepository<MusicEntity>>(sp => sp.GetRequiredService<IMusicPersistenceRepository<MusicEntity>>());
+
+        services.AddScoped<MusicService>();
+        services.AddScoped<IMusicRepository<MusicDto>>(sp => sp.GetRequiredService<MusicService>());
+        services.AddScoped<MusicCreationService>();
+
         services.AddScoped<IFingerprintsRepository<FingerprintEntity>>(sp =>
             useStubs ? new StubFingerprintRepository() : ActivatorUtilities.CreateInstance<FingerprintRepository>(sp));
 

@@ -1,5 +1,5 @@
 using AutoMapper;
-using Dto;
+using Dto.Music;
 using Entities;
 namespace Mappings;
 
@@ -9,6 +9,5 @@ public class ArtistProfile : Profile
     {
         CreateMap<ArtistEntity, ArtistDto>();
         CreateMap<ArtistDto, ArtistEntity>();
-
     }
 }

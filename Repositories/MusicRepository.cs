@@ -3,7 +3,7 @@ using Entities;
 using Microsoft.EntityFrameworkCore;
 namespace Repositories;
 
-public class MusicRepository : GenericRepository<MusicEntity>, IMusicRepository<MusicEntity>
+public class MusicRepository : GenericRepository<MusicEntity>, IMusicPersistenceRepository<MusicEntity>
 {
     public MusicRepository(AppDB context) : base(context) { }
 
@@ -14,6 +14,15 @@ public class MusicRepository : GenericRepository<MusicEntity>, IMusicRepository<
            .ThenInclude(a => a!.Artist)
            .Include(m => m.FeaturingArtists)
            .FirstOrDefaultAsync(m => m.Id == id);
+    }
+
+    public async Task<MusicEntity?> GetByTitleAndAlbumAsync(string title, int albumId)
+    {
+        return await Set
+            .Include(m => m.Album)
+            .ThenInclude(a => a!.Artist)
+            .Include(m => m.FeaturingArtists)
+            .FirstOrDefaultAsync(m => m.Title == title && m.AlbumId == albumId);
     }
 
     public async Task<MusicEntity?> Insert(MusicEntity music)

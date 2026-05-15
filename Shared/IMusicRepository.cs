@@ -1,12 +1,15 @@
-﻿namespace Shared;
+namespace Shared;
 
-public interface IMusicRepository<TInput, TOutput> where TInput : class where TOutput : class
+/// <summary>Lecture d'un morceau par identifiant (DTO ou entité).</summary>
+public interface IMusicRepository<T> where T : class
 {
-    Task<TOutput?> GetById(int id);
-    Task<TOutput?> Insert(TInput music);
+    Task<T?> GetById(int id);
 }
 
-
-public interface IMusicRepository<T> : IMusicRepository<T, T> where T : class
+/// <summary>Persistance et requêtes métier sur les entités Music.</summary>
+public interface IMusicPersistenceRepository<T> : IMusicRepository<T> where T : class
 {
+    Task<T?> Insert(T entity);
+
+    Task<T?> GetByTitleAndAlbumAsync(string title, int albumId);
 }

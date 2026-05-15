@@ -1,5 +1,5 @@
 using AutoMapper;
-using Dto;
+using Dto.Music;
 using Entities;
 using Shared;
 
@@ -25,6 +25,12 @@ public class AlbumService : IAlbumRepository<AlbumEntity, AlbumWithMusicsDto>
     public async Task<AlbumWithMusicsDto?> GetByIdWithMusics(int id)
     {
         var entity = await _albumRepository.GetByIdWithMusics(id);
+        return entity == null ? null : _mapper.Map<AlbumWithMusicsDto>(entity);
+    }
+
+    public async Task<AlbumWithMusicsDto?> GetByTitleAndArtistAsync(string title, int artistId)
+    {
+        var entity = await _albumRepository.GetByTitleAndArtistAsync(title, artistId);
         return entity == null ? null : _mapper.Map<AlbumWithMusicsDto>(entity);
     }
 
