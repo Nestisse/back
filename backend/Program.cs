@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
 using backend.Extensions;
 using Shared;
@@ -16,10 +17,10 @@ if (!useStubs)
 {
     builder.Services
         .AddDatabase(builder.Configuration)
-        .AddIdentityConfig()
-        .AddJwtAuth(builder.Configuration);
+        .AddIdentityConfig();
 }
 
+builder.Services.AddJwtAuth(builder.Configuration);
 builder.Services.AddAppServices(useStubs);
 builder.Services.AddCorsPolicy(builder.Configuration["Cors:AllowedHosts"]?.Split(',') ?? Array.Empty<string>());
 builder.Services.AddEndpointHttpLogging();
@@ -27,7 +28,11 @@ builder.Services.AddEndpointHttpLogging();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddAuthorization(options =>
-    options.AddPolicy("AdminOnly", policy => policy.RequireRole(Role.Admin.ToString())));
+    options.AddPolicy("AdminOnly", policy =>
+    {
+        policy.AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme);
+        policy.RequireRole(Role.Admin.ToString());
+    }));
 
 var app = builder.Build();
 
@@ -50,11 +55,7 @@ app.UseCors("AllowFrontend");
 app.UseHttpsRedirection();
 app.UseHttpLogging();
 
-if (!useStubs)
-{
-    app.UseAuthentication();
-}
-
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 app.Run();

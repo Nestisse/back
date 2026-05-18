@@ -53,7 +53,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: "Development"
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
-      JWT_SECRET: ${JWT_SECRET:-dev-secret}
+      Jwt__Secret: ${JWT_SECRET:-dev-secret}
       Jwt__ExpirationMinutes: ${JWT_EXPIRATION_MINUTES}
       DataProtection__KeyPath: "/root/.aspnet/DataProtection-Keys"
       Seed__AdminFromEnv: ${SEED_ADMIN_ACCOUNT:-false}

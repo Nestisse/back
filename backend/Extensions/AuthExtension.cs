@@ -1,5 +1,7 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using Shared;
 
 namespace backend.Extensions;
 
@@ -8,24 +10,22 @@ public static class AuthExtensions
     public static IServiceCollection AddJwtAuth(this IServiceCollection services, IConfiguration config)
     {
         var secret = config["Jwt:Secret"] ?? throw new InvalidOperationException("JWT secret key is not configured.");
-        var key = System.Text.Encoding.UTF8.GetBytes(secret);
 
-        services.AddAuthentication(options =>
-        {
-            options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-            options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-        })
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         .AddJwtBearer(options =>
         {
+            options.MapInboundClaims = false;
             options.RequireHttpsMetadata = config["ASPNETCORE_ENVIRONMENT"] == "Production";
             options.SaveToken = true;
             options.TokenValidationParameters = new TokenValidationParameters
             {
                 ValidateIssuerSigningKey = true,
-                IssuerSigningKey = new SymmetricSecurityKey(key),
+                IssuerSigningKey = JwtSigningKey.Create(secret),
                 ValidateIssuer = false,
                 ValidateAudience = false,
-                ValidateLifetime = true
+                ValidateLifetime = true,
+                ClockSkew = TimeSpan.Zero,
+                RoleClaimType = ClaimTypes.Role
             };
         });
 

@@ -25,16 +25,20 @@ public static class ServicesExtensions
         services.AddScoped<IMusicRepository<MusicDto>>(sp => sp.GetRequiredService<MusicService>());
         services.AddScoped<MusicCreationService>();
 
-        if (useStubs)
-        {
-            services.AddScoped<IMusicAdminService, StubMusicAdminService>();
-        }
-        else
-        {
-            services.AddScoped<IMusicAdminService, MusicAdminService>();
-            services.AddScoped<IUserService, UserService>();
-            services.AddScoped<IAuthService<RegisterDto, LoginDto>, AuthService>();
-        }
+        services.AddScoped<IMusicAdminService>(sp =>
+            useStubs
+                ? ActivatorUtilities.CreateInstance<StubMusicAdminService>(sp)
+                : ActivatorUtilities.CreateInstance<MusicAdminService>(sp));
+
+        services.AddScoped<IUserService>(sp =>
+            useStubs
+                ? ActivatorUtilities.CreateInstance<StubUserService>(sp)
+                : ActivatorUtilities.CreateInstance<UserService>(sp));
+
+        services.AddScoped<IAuthService<RegisterDto, LoginDto>>(sp =>
+            useStubs
+                ? ActivatorUtilities.CreateInstance<StubAuthService>(sp)
+                : ActivatorUtilities.CreateInstance<AuthService>(sp));
 
         services.AddScoped<IFingerprintsRepository<FingerprintEntity>>(sp =>
             useStubs ? new StubFingerprintRepository() : ActivatorUtilities.CreateInstance<FingerprintRepository>(sp));
