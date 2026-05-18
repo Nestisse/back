@@ -6,8 +6,6 @@ using Microsoft.AspNetCore.Mvc;
 using Services;
 using Shared;
 
-
-
 namespace backend.Controllers;
 
 [ApiController]
@@ -16,21 +14,23 @@ public class MusicController : ControllerBase
 {
     private readonly ILogger<MusicController> _logger;
     private readonly IMusicRepository<MusicDto> _musicRepository;
+    private readonly IMusicAdminService _musicAdminService;
     private readonly MusicCreationService _musicCreationService;
     private readonly IMatcher<MatchQueryDto> _matcher;
 
     public MusicController(
         IMusicRepository<MusicDto> musicRepository,
+        IMusicAdminService musicAdminService,
         MusicCreationService musicCreationService,
         IMatcher<MatchQueryDto> matcher,
         ILogger<MusicController> logger)
     {
         _musicRepository = musicRepository;
+        _musicAdminService = musicAdminService;
         _musicCreationService = musicCreationService;
         _matcher = matcher;
         _logger = logger;
     }
-
 
     [HttpPost("match")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -45,12 +45,14 @@ public class MusicController : ControllerBase
             {
                 return NotFound();
             }
+
             MusicDto? music = await _musicRepository.GetById(matchId.Value);
             if (music == null)
             {
                 _logger.LogWarning("Match found with ID {MatchId}, but no corresponding music found in repository.", matchId.Value);
                 return NotFound();
             }
+
             return Ok(music);
         }
         catch (Exception ex)
@@ -58,20 +60,33 @@ public class MusicController : ControllerBase
             _logger.LogError("An error occurred while processing the match request : {Message}", ex.Message);
             return StatusCode(StatusCodes.Status500InternalServerError, "An error occurred while processing the request.");
         }
-
     }
 
+    [Authorize(Policy = "AdminOnly")]
+    [HttpGet]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<PagedResult<MusicDto>>> GetAll([FromQuery] MusicQueryDto query)
+    {
+        var result = await _musicAdminService.GetAllAsync(query);
+        return Ok(result);
+    }
 
-    [HttpGet("{id}")]
+    [Authorize(Policy = "AdminOnly")]
+    [HttpGet("{id:int}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<MusicDto?>> GetMusicById(int id)
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<MusicDto?>> GetById(int id)
     {
         var music = await _musicRepository.GetById(id);
         if (music == null)
         {
-            return NotFound();
+            return NotFound(new { message = "Music not found." });
         }
+
         return Ok(music);
     }
 
@@ -111,5 +126,22 @@ public class MusicController : ControllerBase
             _logger.LogError(ex, "Unexpected error creating music");
             return StatusCode(StatusCodes.Status500InternalServerError, new { Error = "An unexpected error occurred." });
         }
+    }
+
+    [Authorize(Policy = "AdminOnly")]
+    [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var deleted = await _musicAdminService.DeleteAsync(id);
+        if (!deleted)
+        {
+            return NotFound(new { message = "Music not found." });
+        }
+
+        return NoContent();
     }
 }

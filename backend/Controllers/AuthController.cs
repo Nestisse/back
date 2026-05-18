@@ -59,4 +59,13 @@ public class AuthController : ControllerBase
             ? Ok(new { message = $"{username} is now an Admin." })
             : BadRequest(result.Errors);
     }
+
+    [Authorize(Policy = "AdminOnly")]
+    [HttpGet("verify")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public IActionResult Verify()
+    {
+        return Ok(new { valid = true });
+    }
 }

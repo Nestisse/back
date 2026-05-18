@@ -1,4 +1,4 @@
-namespace Shared;
+﻿namespace Shared;
 
 /// <summary>Lecture d'un morceau par identifiant (DTO ou entité).</summary>
 public interface IMusicRepository<T> where T : class
@@ -12,4 +12,6 @@ public interface IMusicPersistenceRepository<T> : IMusicRepository<T> where T : 
     Task<T?> Insert(T entity);
 
     Task<T?> GetByTitleAndAlbumAsync(string title, int albumId);
+
+    Task<bool> DeleteAsync(int id);
 }

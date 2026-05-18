@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.DataProtection;
 using backend.Extensions;
+using Shared;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddEnvironmentVariables();
@@ -20,15 +21,13 @@ if (!useStubs)
 }
 
 builder.Services.AddAppServices(useStubs);
-
 builder.Services.AddCorsPolicy(builder.Configuration["Cors:AllowedHosts"]?.Split(',') ?? Array.Empty<string>());
-
 builder.Services.AddEndpointHttpLogging();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddAuthorization(options =>
-    options.AddPolicy("AdminOnly", policy => policy.RequireRole("Admin")));
+    options.AddPolicy("AdminOnly", policy => policy.RequireRole(Role.Admin.ToString())));
 
 var app = builder.Build();
 
@@ -49,7 +48,6 @@ if (!useStubs)
 
 app.UseCors("AllowFrontend");
 app.UseHttpsRedirection();
-
 app.UseHttpLogging();
 
 if (!useStubs)
@@ -57,8 +55,6 @@ if (!useStubs)
     app.UseAuthentication();
 }
 
-// Toujours actif pour que [Authorize] sur les endpoints protégés s'applique lorsque JWT est configuré.
 app.UseAuthorization();
-
 app.MapControllers();
 app.Run();
