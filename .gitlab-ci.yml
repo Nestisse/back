@@ -76,6 +76,8 @@ default:
 "🚀 Deploy production webhook":
   stage: "🚀 Deploy"
   image: curlimages/curl:latest
+  dependencies:
+    - "🔖 Push image vers Harbor"
   script:
     - |
       curl --fail --silent --show-error -X POST \
