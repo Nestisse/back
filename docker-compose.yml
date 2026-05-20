@@ -58,6 +58,8 @@ services:
       Admin__Password: ${ADMIN_ACCOUNT_PASSWORD}
       Stub__Enabled: ${STUB_ENABLED:-false}
       Cors__AllowedHosts: ${CORS_ALLOWED_HOSTS}
+      Matching__MinimumScore: ${MATCHING_MINIMUM_SCORE}
+      Matching__MinimumWinnerRatio: ${MATCHING_MINIMUM_WINNER_RATIO}
     depends_on:
       postgres:
         condition: service_healthy
