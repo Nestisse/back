@@ -59,13 +59,20 @@ default:
 
   script:
     - echo "📦 Packaging app with Docker"
-    - docker build -f Dockerfile -t "$HARBOR_HOST/$HARBOR_PROJECT/backend:latest" .
-    - echo "🔖 Image created :"
+    - |
+      for image in backend db-apply-migrations db-seed-app-data; do
+        case "$image" in
+          backend) dockerfile=Dockerfile ;;
+          db-apply-migrations) dockerfile=Dockerfile.db-apply ;;
+          db-seed-app-data) dockerfile=Dockerfile.db-seed ;;
+        esac
+        docker build -f "$dockerfile" -t "$HARBOR_HOST/$HARBOR_PROJECT/$image:latest" .
+        docker tag "$HARBOR_HOST/$HARBOR_PROJECT/$image:latest" "$HARBOR_HOST/$HARBOR_PROJECT/$image:$CI_COMMIT_SHA"
+        docker push "$HARBOR_HOST/$HARBOR_PROJECT/$image:$CI_COMMIT_SHA"
+        docker push "$HARBOR_HOST/$HARBOR_PROJECT/$image:latest"
+      done
+    - echo "🔖 Images pushed :"
     - docker image ls
-    - docker tag "$HARBOR_HOST/$HARBOR_PROJECT/backend:latest" "$HARBOR_HOST/$HARBOR_PROJECT/backend:$CI_COMMIT_SHA"
-    - echo "🚀 Push image to the hub"
-    - docker push "$HARBOR_HOST/$HARBOR_PROJECT/backend:$CI_COMMIT_SHA"
-    - docker push "$HARBOR_HOST/$HARBOR_PROJECT/backend:latest"
 
   after_script:
     - docker logout $HARBOR_HOST
