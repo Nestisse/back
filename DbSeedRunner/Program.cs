@@ -43,6 +43,9 @@ internal static class Program
                 return 0;
             }
 
+            var t0 = DateTime.UtcNow;
+            Console.WriteLine("App data seeding started at {0}.", t0);
+
             var coreData = CsvSeedDataProvider.LoadCoreData();
 
             await db.Artists.AddRangeAsync(coreData.Artists);
@@ -63,11 +66,12 @@ internal static class Program
                 """);
 
             Console.WriteLine(
-                "App data seed completed: {0} artists, {1} albums, {2} musics, {3} fingerprints.",
+                "App data seed completed: {0} artists, {1} albums, {2} musics, {3} fingerprints. Time taken: {4} seconds.",
                 coreData.Artists.Count,
                 coreData.Albums.Count,
                 coreData.Musics.Count,
-                fingerprintCount
+                fingerprintCount,
+                DateTime.UtcNow.Subtract(t0).TotalSeconds
             );
 
             return 0;
@@ -99,7 +103,9 @@ internal static class Program
             await connection.OpenAsync();
         }
 
-        await using (var createStage = new NpgsqlCommand(
+        await ExecuteNonQueryAsync(
+            connection,
+            sqlTimeoutSeconds,
             """
             DROP TABLE IF EXISTS fingerprints_stage;
             CREATE TEMP TABLE fingerprints_stage (
@@ -107,13 +113,10 @@ internal static class Program
                 "Token" bigint NOT NULL,
                 "AnchorTime" integer NOT NULL
             );
-            """,
-            connection))
-        {
-            createStage.CommandTimeout = sqlTimeoutSeconds;
-            await createStage.ExecuteNonQueryAsync();
-        }
+            """
+        );
 
+        Console.WriteLine("Fingerprint COPY to staging table started...");
         var scannedRows = 0;
         using (var importer = connection.BeginBinaryImport(
             """COPY fingerprints_stage ("MusicId", "Token", "AnchorTime") FROM STDIN (FORMAT BINARY)"""))
@@ -135,32 +138,90 @@ internal static class Program
             importer.Complete();
         }
 
-        Console.WriteLine("Fingerprint merge phase started (DISTINCT + ON CONFLICT)...");
-        await using (var insertDistinct = new NpgsqlCommand(
-            """
-            INSERT INTO "Fingerprints" ("Token", "AnchorTime", "MusicId")
-            SELECT DISTINCT ON ("Token", "AnchorTime")
-                "Token",
-                "AnchorTime",
-                "MusicId"
-            FROM fingerprints_stage
-            ORDER BY "Token", "AnchorTime", "MusicId"
-            ON CONFLICT ("Token", "AnchorTime") DO NOTHING;
-            """,
-            connection))
+        Console.WriteLine("Fingerprint bulk insert started ({0} staged rows)...", scannedRows);
+        await using var transaction = await connection.BeginTransactionAsync();
+        try
         {
-            insertDistinct.CommandTimeout = sqlTimeoutSeconds;
-            await insertDistinct.ExecuteNonQueryAsync();
-        }
-        Console.WriteLine("Fingerprint merge phase completed.");
+            await ExecuteNonQueryAsync(
+                connection,
+                sqlTimeoutSeconds,
+                """
+                DROP INDEX IF EXISTS "IX_Fingerprints_Token";
+                DROP INDEX IF EXISTS "IX_Fingerprints_MusicId";
+                SET LOCAL session_replication_role = replica;
+                SET LOCAL synchronous_commit = off;
+                """,
+                transaction
+            );
 
-        await using var countInserted = new NpgsqlCommand("""SELECT COUNT(*) FROM "Fingerprints";""", connection);
-        countInserted.CommandTimeout = sqlTimeoutSeconds;
-        var total = await countInserted.ExecuteScalarAsync();
-        await using var dropStage = new NpgsqlCommand("""DROP TABLE IF EXISTS fingerprints_stage;""", connection);
-        dropStage.CommandTimeout = sqlTimeoutSeconds;
-        await dropStage.ExecuteNonQueryAsync();
+            await ExecuteNonQueryAsync(
+                connection,
+                sqlTimeoutSeconds,
+                """
+                INSERT INTO "Fingerprints" ("Token", "AnchorTime", "MusicId")
+                SELECT "Token", "AnchorTime", "MusicId"
+                FROM fingerprints_stage
+                ON CONFLICT ("Token", "AnchorTime") DO NOTHING;
+                """,
+                transaction
+            );
+
+            await ExecuteNonQueryAsync(
+                connection,
+                sqlTimeoutSeconds,
+                """
+                SET LOCAL maintenance_work_mem = '512MB';
+                CREATE INDEX "IX_Fingerprints_Token" ON "Fingerprints" ("Token");
+                CREATE INDEX "IX_Fingerprints_MusicId" ON "Fingerprints" ("MusicId");
+                """,
+                transaction
+            );
+
+            await transaction.CommitAsync();
+        }
+        catch
+        {
+            await transaction.RollbackAsync();
+            throw;
+        }
+
+        Console.WriteLine("Fingerprint bulk insert completed.");
+
+        var total = await ExecuteScalarAsync(
+            connection,
+            sqlTimeoutSeconds,
+            """SELECT COUNT(*) FROM "Fingerprints";"""
+        );
+        await ExecuteNonQueryAsync(
+            connection,
+            sqlTimeoutSeconds,
+            """DROP TABLE IF EXISTS fingerprints_stage;"""
+        );
         return total is int intCount ? intCount : Convert.ToInt32(total);
+    }
+
+    private static async Task ExecuteNonQueryAsync(
+        NpgsqlConnection connection,
+        int commandTimeout,
+        string sql,
+        NpgsqlTransaction? transaction = null
+    )
+    {
+        await using var command = new NpgsqlCommand(sql, connection, transaction);
+        command.CommandTimeout = commandTimeout;
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private static async Task<object?> ExecuteScalarAsync(
+        NpgsqlConnection connection,
+        int commandTimeout,
+        string sql,
+        NpgsqlTransaction? transaction = null
+    )
+    {
+        await using var command = new NpgsqlCommand(sql, connection, transaction);
+        command.CommandTimeout = commandTimeout;
+        return await command.ExecuteScalarAsync();
     }
 
     private static int GetFingerprintSqlTimeoutSeconds()
