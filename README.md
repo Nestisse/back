@@ -37,6 +37,7 @@ Variables notables :
 | `STUB_ENABLED` | `true` = stubs CSV/mémoire + pas de PostgreSQL/auth obligatoires ; `false` = Postgres + repositories + matching réel |
 | `SEED_APP_DATA_FROM_CSV` | Active le service `db-seed-app-data` pour injecter les données métier depuis CSV |
 | `SEED_FINGERPRINT_SQL_TIMEOUT_SECONDS` | Timeout SQL (s) du merge fingerprints dans `DbSeedRunner` (`0` = illimité) |
+| `SEED_PARALLEL_FINGERPRINT_CSV` | Parse les CSV fingerprints en parallèle pendant le seed (`true` par défaut en compose dev) |
 
 En dotnet, ces variables suivent aussi la convention ASP.NET : doubles underscores → sections (`Jwt__Secret` → `Jwt:Secret`).
 

@@ -35,6 +35,7 @@ services:
       Stub__Enabled: "false"
       Seed__AppDataFromCsv: ${SEED_APP_DATA_FROM_CSV:-false}
       Seed__FingerprintSqlTimeoutSeconds: ${SEED_FINGERPRINT_SQL_TIMEOUT_SECONDS:-0}
+      Seed__ParallelFingerprintCsv: ${SEED_PARALLEL_FINGERPRINT_CSV:-true}
     depends_on:
       postgres:
         condition: service_healthy

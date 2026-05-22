@@ -29,7 +29,7 @@ public static class CsvSeedDataProvider
             Albums = coreData.Albums,
             Musics = coreData.Musics,
             Fingerprints = StreamFingerprints()
-                .DistinctBy(f => (f.Token, f.AnchorTime))
+                .DistinctBy(f => (f.MusicId, f.Token, f.AnchorTime))
                 .ToList()
         };
     }
@@ -84,54 +84,14 @@ public static class CsvSeedDataProvider
 
     public static IEnumerable<FingerprintEntity> StreamFingerprints()
     {
-        var csvDirectory = StubCsvPathResolver.ResolveCsvDirectory("Fingerprints");
-        var csvFiles = Directory
-            .GetFiles(csvDirectory, "*.csv", SearchOption.TopDirectoryOnly)
-            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        foreach (var csvPath in csvFiles)
+        foreach (var row in FingerprintCsvParser.StreamRows())
         {
-            foreach (var line in File.ReadLines(csvPath))
+            yield return new FingerprintEntity
             {
-                if (string.IsNullOrWhiteSpace(line))
-                {
-                    continue;
-                }
-
-                if (line.StartsWith("MusicId", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                var parts = line.Split(',', StringSplitOptions.TrimEntries);
-                if (parts.Length < 3)
-                {
-                    continue;
-                }
-
-                if (!int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var musicId))
-                {
-                    continue;
-                }
-
-                if (!long.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var token))
-                {
-                    continue;
-                }
-
-                if (!int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var anchorTime))
-                {
-                    continue;
-                }
-
-                yield return new FingerprintEntity
-                {
-                    MusicId = musicId,
-                    Token = token,
-                    AnchorTime = anchorTime
-                };
-            }
+                MusicId = row.MusicId,
+                Token = row.Token,
+                AnchorTime = row.AnchorTime,
+            };
         }
     }
 }

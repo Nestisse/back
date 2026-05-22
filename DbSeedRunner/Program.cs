@@ -48,14 +48,14 @@ internal static class Program
 
             var coreData = CsvSeedDataProvider.LoadCoreData();
 
-            await db.Artists.AddRangeAsync(coreData.Artists);
-            await db.SaveChangesAsync();
-
-            await db.Albums.AddRangeAsync(coreData.Albums);
-            await db.SaveChangesAsync();
-
-            await db.Musics.AddRangeAsync(coreData.Musics);
-            await db.SaveChangesAsync();
+            await using (var tx = await db.Database.BeginTransactionAsync())
+            {
+                await db.Artists.AddRangeAsync(coreData.Artists);
+                await db.Albums.AddRangeAsync(coreData.Albums);
+                await db.Musics.AddRangeAsync(coreData.Musics);
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+            }
 
             var fingerprintCount = await SeedFingerprintsAsync(db);
 
@@ -66,7 +66,7 @@ internal static class Program
                 """);
 
             Console.WriteLine(
-                "App data seed completed: {0} artists, {1} albums, {2} musics, {3} fingerprints. Time taken: {4} seconds.",
+                "App data seed completed: {0} artists, {1} albums, {2} musics, {3} fingerprints. Time taken: {4:F1} seconds.",
                 coreData.Artists.Count,
                 coreData.Albums.Count,
                 coreData.Musics.Count,
@@ -97,48 +97,18 @@ internal static class Program
     private static async Task<int> SeedFingerprintsAsync(AppDB db)
     {
         var sqlTimeoutSeconds = GetFingerprintSqlTimeoutSeconds();
+        var useParallelCsv = ShouldUseParallelCsvParsing();
         var connection = (NpgsqlConnection)db.Database.GetDbConnection();
         if (connection.State != System.Data.ConnectionState.Open)
         {
             await connection.OpenAsync();
         }
 
-        await ExecuteNonQueryAsync(
-            connection,
-            sqlTimeoutSeconds,
-            """
-            DROP TABLE IF EXISTS fingerprints_stage;
-            CREATE TEMP TABLE fingerprints_stage (
-                "MusicId" integer NOT NULL,
-                "Token" bigint NOT NULL,
-                "AnchorTime" integer NOT NULL
-            );
-            """
-        );
+        Console.WriteLine(
+            "Fingerprint seed: CSV parsing {0}.",
+            useParallelCsv ? "parallel" : "sequential");
 
-        Console.WriteLine("Fingerprint COPY to staging table started...");
         var scannedRows = 0;
-        using (var importer = connection.BeginBinaryImport(
-            """COPY fingerprints_stage ("MusicId", "Token", "AnchorTime") FROM STDIN (FORMAT BINARY)"""))
-        {
-            foreach (var fingerprint in CsvSeedDataProvider.StreamFingerprints())
-            {
-                importer.StartRow();
-                importer.Write(fingerprint.MusicId, NpgsqlDbType.Integer);
-                importer.Write(fingerprint.Token, NpgsqlDbType.Bigint);
-                importer.Write(fingerprint.AnchorTime, NpgsqlDbType.Integer);
-
-                scannedRows++;
-                if (scannedRows % FingerprintLogEvery == 0)
-                {
-                    Console.WriteLine("Fingerprint stream progress: {0} rows scanned...", scannedRows);
-                }
-            }
-
-            importer.Complete();
-        }
-
-        Console.WriteLine("Fingerprint bulk insert started ({0} staged rows)...", scannedRows);
         await using var transaction = await connection.BeginTransactionAsync();
         try
         {
@@ -147,32 +117,66 @@ internal static class Program
                 sqlTimeoutSeconds,
                 """
                 DROP INDEX IF EXISTS "IX_Fingerprints_Token";
-                DROP INDEX IF EXISTS "IX_Fingerprints_MusicId";
+                ALTER TABLE "Fingerprints" DROP CONSTRAINT IF EXISTS "PK_Fingerprints";
+                ALTER TABLE "Fingerprints" DROP CONSTRAINT IF EXISTS "FK_Fingerprints_Musics_MusicId";
                 SET LOCAL session_replication_role = replica;
                 SET LOCAL synchronous_commit = off;
-                """,
-                transaction
-            );
-
-            await ExecuteNonQueryAsync(
-                connection,
-                sqlTimeoutSeconds,
-                """
-                INSERT INTO "Fingerprints" ("MusicId", "Token", "AnchorTime")
-                SELECT "MusicId", "Token", "AnchorTime"
-                FROM fingerprints_stage
-                ON CONFLICT ("MusicId", "Token", "AnchorTime") DO NOTHING;
-                """,
-                transaction
-            );
-
-            await ExecuteNonQueryAsync(
-                connection,
-                sqlTimeoutSeconds,
-                """
                 SET LOCAL maintenance_work_mem = '512MB';
+                """,
+                transaction
+            );
+
+            Console.WriteLine("Fingerprint COPY into Fingerprints started...");
+            using (var importer = connection.BeginBinaryImport(
+                """
+                COPY "Fingerprints" ("MusicId", "Token", "AnchorTime")
+                FROM STDIN (FORMAT BINARY)
+                """))
+            {
+                void WriteRow(FingerprintCsvRow row)
+                {
+                    importer.StartRow();
+                    importer.Write(row.MusicId, NpgsqlDbType.Integer);
+                    importer.Write(row.Token, NpgsqlDbType.Bigint);
+                    importer.Write(row.AnchorTime, NpgsqlDbType.Integer);
+
+                    var count = Interlocked.Increment(ref scannedRows);
+                    if (count % FingerprintLogEvery == 0)
+                    {
+                        Console.WriteLine("Fingerprint COPY progress: {0} rows...", count);
+                    }
+                }
+
+                if (useParallelCsv)
+                {
+                    await FingerprintCsvParser.StreamRowsParallelAsync(WriteRow);
+                }
+                else
+                {
+                    foreach (var row in FingerprintCsvParser.StreamRows())
+                    {
+                        WriteRow(row);
+                    }
+                }
+
+                importer.Complete();
+            }
+
+            Console.WriteLine("Fingerprint COPY completed ({0} rows). Rebuilding constraints...", scannedRows);
+
+            await ExecuteNonQueryAsync(
+                connection,
+                sqlTimeoutSeconds,
+                """
+                ALTER TABLE "Fingerprints"
+                    ADD CONSTRAINT "PK_Fingerprints" PRIMARY KEY ("MusicId", "Token", "AnchorTime");
+                ALTER TABLE "Fingerprints"
+                    ADD CONSTRAINT "FK_Fingerprints_Musics_MusicId"
+                    FOREIGN KEY ("MusicId") REFERENCES "Musics" ("Id") ON DELETE CASCADE NOT VALID;
+                ALTER TABLE "Fingerprints" VALIDATE CONSTRAINT "FK_Fingerprints_Musics_MusicId";
                 CREATE INDEX "IX_Fingerprints_Token" ON "Fingerprints" ("Token");
-                CREATE INDEX "IX_Fingerprints_MusicId" ON "Fingerprints" ("MusicId");
+                SET LOCAL session_replication_role = DEFAULT;
+                SET LOCAL synchronous_commit = DEFAULT;
                 """,
                 transaction
             );
@@ -185,19 +189,25 @@ internal static class Program
             throw;
         }
 
-        Console.WriteLine("Fingerprint bulk insert completed.");
+        Console.WriteLine("Fingerprint seed completed.");
 
         var total = await ExecuteScalarAsync(
             connection,
             sqlTimeoutSeconds,
             """SELECT COUNT(*) FROM "Fingerprints";"""
         );
-        await ExecuteNonQueryAsync(
-            connection,
-            sqlTimeoutSeconds,
-            """DROP TABLE IF EXISTS fingerprints_stage;"""
-        );
         return total is int intCount ? intCount : Convert.ToInt32(total);
+    }
+
+    private static bool ShouldUseParallelCsvParsing()
+    {
+        var raw = Environment.GetEnvironmentVariable("Seed__ParallelFingerprintCsv");
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return true;
+        }
+
+        return bool.TryParse(raw, out var parsed) && parsed;
     }
 
     private static async Task ExecuteNonQueryAsync(
