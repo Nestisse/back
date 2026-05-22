@@ -19,4 +19,14 @@ public class FingerprintRepository : GenericRepository<FingerprintEntity>, IFing
         await this.Set.AddRangeAsync(fingerprints);
         await Context.SaveChangesAsync();
     }
+
+    public async Task<bool> HasForMusicAsync(int musicId)
+    {
+        return await Set.AnyAsync(f => f.MusicId == musicId);
+    }
+
+    public async Task DeleteForMusicAsync(int musicId)
+    {
+        await Set.Where(f => f.MusicId == musicId).ExecuteDeleteAsync();
+    }
 }

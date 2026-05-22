@@ -44,6 +44,17 @@ public class StubFingerprintRepository : IFingerprintsRepository<FingerprintEnti
         return Task.CompletedTask;
     }
 
+    public Task<bool> HasForMusicAsync(int musicId)
+    {
+        return Task.FromResult(_fingerprints.Any(f => f.MusicId == musicId));
+    }
+
+    public Task DeleteForMusicAsync(int musicId)
+    {
+        _fingerprints.RemoveAll(f => f.MusicId == musicId);
+        return Task.CompletedTask;
+    }
+
     private static List<FingerprintEntity> LoadFromCsv(string csvPath)
     {
         return StubCsvLoader.Load(

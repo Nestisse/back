@@ -230,7 +230,7 @@ public class MusicCreationServiceTests
     }
 
     [Fact]
-    public async Task CreateAsync_WhenSameTrackTitleOnSameAlbum_DoesNotInsertFingerprintsAgain()
+    public async Task CreateAsync_WhenTrackAlreadyExists_Throws()
     {
         var artist = new ArtistEntity { Id = 1, Name = "A" };
         var album = new AlbumEntity { Id = 2, Title = "LP", ArtistId = 1, Artist = artist, CoverImageUrl = "", ReleaseYear = 2020 };
@@ -244,15 +244,14 @@ public class MusicCreationServiceTests
 
         var musicRepo = new Mock<IMusicPersistenceRepository<MusicEntity>>();
         musicRepo.Setup(m => m.GetByTitleAndAlbumAsync("Same", 2)).ReturnsAsync(existingMusic);
-        musicRepo.Setup(m => m.GetById(99)).ReturnsAsync(existingMusic);
 
         var fpRepo = new Mock<IFingerprintsRepository<FingerprintEntity>>();
 
         var sut = new MusicCreationService(musicRepo.Object, artistRepo.Object, albumRepo.Object, fpRepo.Object, CreateMapper());
 
-        var dto = await sut.CreateAsync(BaseRequest("Same", "LP", "A"));
+        var act = () => sut.CreateAsync(BaseRequest("Same", "LP", "A"));
 
-        dto!.Id.Should().Be(99);
+        await act.Should().ThrowAsync<InvalidOperationException>();
         fpRepo.Verify(f => f.InsertBatch(It.IsAny<List<FingerprintEntity>>()), Times.Never);
         musicRepo.Verify(m => m.Insert(It.IsAny<MusicEntity>()), Times.Never);
     }

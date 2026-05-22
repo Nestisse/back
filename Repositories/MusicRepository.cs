@@ -31,4 +31,18 @@ public class MusicRepository : GenericRepository<MusicEntity>, IMusicPersistence
         await Context.SaveChangesAsync();
         return entity.Entity;
     }
+
+    public async Task DeleteAsync(int id)
+    {
+        var entity = await Set.FindAsync(id);
+        if (entity == null)
+        {
+            return;
+        }
+
+        await Context.Database.ExecuteSqlInterpolatedAsync(
+            $"""DELETE FROM "Fingerprints" WHERE "MusicId" = {id}""");
+        Set.Remove(entity);
+        await Context.SaveChangesAsync();
+    }
 }

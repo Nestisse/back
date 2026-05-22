@@ -82,6 +82,7 @@ public class MusicController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<MusicDto?>> CreateMusic([FromBody] MusicCreateRequest request)
     {
@@ -104,8 +105,8 @@ public class MusicController : ControllerBase
         }
         catch (InvalidOperationException ex)
         {
-            _logger.LogError(ex, "Music creation failed");
-            return StatusCode(StatusCodes.Status500InternalServerError, new { Error = ex.Message });
+            _logger.LogWarning(ex, "Music creation rejected");
+            return Conflict(new { Error = ex.Message });
         }
         catch (Exception ex)
         {

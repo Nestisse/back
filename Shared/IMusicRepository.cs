@@ -12,4 +12,6 @@ public interface IMusicPersistenceRepository<T> : IMusicRepository<T> where T : 
     Task<T?> Insert(T entity);
 
     Task<T?> GetByTitleAndAlbumAsync(string title, int albumId);
+
+    Task DeleteAsync(int id);
 }

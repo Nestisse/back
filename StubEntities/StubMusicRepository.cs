@@ -38,6 +38,12 @@ public class StubMusicRepository : IMusicPersistenceRepository<MusicEntity>
         return Task.FromResult<MusicEntity?>(music);
     }
 
+    public Task DeleteAsync(int id)
+    {
+        _musics.RemoveAll(m => m.Id == id);
+        return Task.CompletedTask;
+    }
+
     private static List<MusicEntity> LoadFromCsv(string csvPath)
     {
         return StubCsvLoader.Load(

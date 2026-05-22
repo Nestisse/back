@@ -2,6 +2,7 @@ using AutoMapper;
 using Dto.Music;
 using Dto.Music.Requests;
 using Entities;
+using Microsoft.EntityFrameworkCore;
 using Shared;
 
 namespace Services;
@@ -9,9 +10,6 @@ namespace Services;
 /// <summary>
 /// Crée une musique avec métadonnées et empreintes (administration).
 /// </summary>
-/// <remarks>
-/// Doublon (même titre + même album) : renvoie la musique existante sans ajouter de nouvelles empreintes.
-/// </remarks>
 public class MusicCreationService
 {
     private readonly IMusicPersistenceRepository<MusicEntity> _musicRepo;
@@ -19,22 +17,46 @@ public class MusicCreationService
     private readonly IAlbumRepository<AlbumEntity> _albumRepo;
     private readonly IFingerprintsRepository<FingerprintEntity> _fingerprintRepo;
     private readonly IMapper _mapper;
+    private readonly AppDB? _db;
 
     public MusicCreationService(
         IMusicPersistenceRepository<MusicEntity> musicRepo,
         IArtistRepository<ArtistEntity> artistRepo,
         IAlbumRepository<AlbumEntity> albumRepo,
         IFingerprintsRepository<FingerprintEntity> fingerprintRepo,
-        IMapper mapper)
+        IMapper mapper,
+        AppDB? db = null)
     {
         _musicRepo = musicRepo;
         _artistRepo = artistRepo;
         _albumRepo = albumRepo;
         _fingerprintRepo = fingerprintRepo;
         _mapper = mapper;
+        _db = db;
     }
 
     public async Task<MusicDto?> CreateAsync(MusicCreateRequest request)
+    {
+        if (_db != null)
+        {
+            await using var tx = await _db.Database.BeginTransactionAsync();
+            try
+            {
+                var result = await CreateCoreAsync(request);
+                await tx.CommitAsync();
+                return result;
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
+        }
+
+        return await CreateCoreAsync(request);
+    }
+
+    private async Task<MusicDto?> CreateCoreAsync(MusicCreateRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Album);
@@ -57,7 +79,8 @@ public class MusicCreationService
         var existing = await _musicRepo.GetByTitleAndAlbumAsync(title, album.Id);
         if (existing != null)
         {
-            return await MapMusicAsync(existing.Id);
+            throw new InvalidOperationException(
+                $"\"{title}\" already exists on album \"{album.Title}\".");
         }
 
         var featuring = new List<ArtistEntity>();
@@ -74,11 +97,25 @@ public class MusicCreationService
             FeaturingArtists = featuring,
         };
 
-        var inserted = await _musicRepo.Insert(musicEntity)
-            ?? throw new InvalidOperationException("Failed to insert music.");
+        MusicEntity? inserted = null;
+        try
+        {
+            inserted = await _musicRepo.Insert(musicEntity)
+                ?? throw new InvalidOperationException("Failed to insert music.");
 
-        await InsertFingerprintsAsync(inserted.Id, request.Fingerprints);
-        return await MapMusicAsync(inserted.Id);
+            await InsertFingerprintsAsync(inserted.Id, request.Fingerprints);
+            return await MapMusicAsync(inserted.Id);
+        }
+        catch
+        {
+            if (inserted != null)
+            {
+                await _fingerprintRepo.DeleteForMusicAsync(inserted.Id);
+                await _musicRepo.DeleteAsync(inserted.Id);
+            }
+
+            throw;
+        }
     }
 
     private async Task InsertFingerprintsAsync(int musicId, List<FingerprintCreateItem> fingerprints)
