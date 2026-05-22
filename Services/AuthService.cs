@@ -1,6 +1,5 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using System.Text;
 using Dto.Auth;
 using Shared;
 using Microsoft.AspNetCore.Identity;
@@ -8,8 +7,6 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.Extensions.Configuration;
 
 namespace Services;
-
-public record TokenResult(string Token, DateTime Expiration);
 
 public class AuthService : IAuthService<RegisterDto, LoginDto>
 {
@@ -88,10 +85,11 @@ public class AuthService : IAuthService<RegisterDto, LoginDto>
         return claims;
     }
 
-    private async Task<JwtSecurityToken> BuildToken(List<Claim> claims)
+    private JwtSecurityToken BuildToken(List<Claim> claims)
     {
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Secret"]!));
-        var expireMinutes = _configuration.GetValue("Jwt:ExpireMinutes", 60);
+        var key = JwtSigningKey.Create(_configuration["Jwt:Secret"]!);
+        var expireMinutes = _configuration.GetValue("Jwt:ExpirationMinutes",
+            _configuration.GetValue("Jwt:ExpireMinutes", 60));
 
         return new JwtSecurityToken(
             expires: DateTime.UtcNow.AddMinutes(expireMinutes),
@@ -113,10 +111,10 @@ public class AuthService : IAuthService<RegisterDto, LoginDto>
         return await BuildTokenForUser(user);
     }
 
-    private async Task<string?> BuildTokenForUser(IdentityUser user)
+    private async Task<string> BuildTokenForUser(IdentityUser user)
     {
         var claims = await BuildClaimsAsync(user);
-        var token = await BuildToken(claims);
+        var token = BuildToken(claims);
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 }

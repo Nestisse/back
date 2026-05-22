@@ -9,12 +9,14 @@ public static class IdentityExtensions
 {
     public static IServiceCollection AddIdentityConfig(this IServiceCollection services)
     {
-        services.AddIdentity<IdentityUser, IdentityRole>(options =>
+        services.AddIdentityCore<IdentityUser>(options =>
         {
             options.Password.RequiredLength = 8;
             options.Password.RequireDigit = true;
             options.Password.RequireNonAlphanumeric = true;
         })
+        .AddRoles<IdentityRole>()
+        .AddSignInManager()
         .AddEntityFrameworkStores<AppDB>()
         .AddDefaultTokenProviders();
 

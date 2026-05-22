@@ -25,6 +25,21 @@ public static class ServicesExtensions
         services.AddScoped<IMusicRepository<MusicDto>>(sp => sp.GetRequiredService<MusicService>());
         services.AddScoped<MusicCreationService>();
 
+        services.AddScoped<IMusicAdminService>(sp =>
+            useStubs
+                ? ActivatorUtilities.CreateInstance<StubMusicAdminService>(sp)
+                : ActivatorUtilities.CreateInstance<MusicAdminService>(sp));
+
+        services.AddScoped<IUserService>(sp =>
+            useStubs
+                ? ActivatorUtilities.CreateInstance<StubUserService>(sp)
+                : ActivatorUtilities.CreateInstance<UserService>(sp));
+
+        services.AddScoped<IAuthService<RegisterDto, LoginDto>>(sp =>
+            useStubs
+                ? ActivatorUtilities.CreateInstance<StubAuthService>(sp)
+                : ActivatorUtilities.CreateInstance<AuthService>(sp));
+
         services.AddScoped<IFingerprintsRepository<FingerprintEntity>>(sp =>
             useStubs ? new StubFingerprintRepository() : ActivatorUtilities.CreateInstance<FingerprintRepository>(sp));
 
@@ -36,11 +51,6 @@ public static class ServicesExtensions
 
         services.AddScoped<IMatcher<MatchQueryDto>>(sp =>
             useStubs ? new StubMatcher() : ActivatorUtilities.CreateInstance<MatchingService>(sp));
-
-        if (!useStubs)
-        {
-            services.AddScoped<IAuthService<RegisterDto, LoginDto>, AuthService>();
-        }
 
         return services;
     }
