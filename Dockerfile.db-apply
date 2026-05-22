@@ -1,5 +1,7 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0
+FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine
 WORKDIR /app
+
+RUN apk add --no-cache krb5-libs
 
 COPY *slnx ./
 COPY dotnet-tools.json ./
