@@ -4,6 +4,11 @@ using backend.Extensions;
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddEnvironmentVariables();
 
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = 32 * 1024 * 1024;
+});
+
 var useStubs = builder.Configuration.GetValue<bool>("Stub:Enabled");
 
 builder.Services.AddDataProtection()

@@ -7,15 +7,10 @@ using Shared;
 namespace Services;
 
 /// <summary>
-/// Crée une musique avec métadonnées et empreintes sans exposer d'identifiants serveur en entrée.
+/// Crée une musique avec métadonnées et empreintes (administration).
 /// </summary>
 /// <remarks>
-/// <para>Résolution « album existant » : le couple <c>(nom de l'artiste principal, titre d'album)</c>
-/// doit correspondre à une ligne en base (pas d'id album dans la requête). Si l'album existe pour cet artiste,
-/// la piste est ajoutée dessus.</para>
-/// <para>Si l'artiste n'existe pas, il est créé. Si l'album n'existe pas pour cet artiste, il est créé.</para>
-/// <para>Titre d'album vide ou uniquement des espaces : le titre du morceau sert de titre d'album (comportement « single »).</para>
-/// <para>Doublon (même titre de morceau + même album) : renvoie la musique existante sans ajouter de nouvelles empreintes.</para>
+/// Doublon (même titre + même album) : renvoie la musique existante sans ajouter de nouvelles empreintes.
 /// </remarks>
 public class MusicCreationService
 {
@@ -45,6 +40,11 @@ public class MusicCreationService
         ArgumentNullException.ThrowIfNull(request.Album);
         ArgumentNullException.ThrowIfNull(request.Album.MainArtist);
 
+        if (request.Fingerprints == null || request.Fingerprints.Count == 0)
+        {
+            throw new ArgumentException("At least one fingerprint is required.");
+        }
+
         var title = request.Title.Trim();
         var mainArtist = await GetOrCreateArtist(request.Album.MainArtist);
 
@@ -71,22 +71,26 @@ public class MusicCreationService
             Title = title,
             Duration = request.Duration,
             AlbumId = album.Id,
-            FeaturingArtists = featuring
+            FeaturingArtists = featuring,
         };
 
         var inserted = await _musicRepo.Insert(musicEntity)
             ?? throw new InvalidOperationException("Failed to insert music.");
 
-        var fingerprints = request.Fingerprints.Select(f => new FingerprintEntity
+        await InsertFingerprintsAsync(inserted.Id, request.Fingerprints);
+        return await MapMusicAsync(inserted.Id);
+    }
+
+    private async Task InsertFingerprintsAsync(int musicId, List<FingerprintCreateItem> fingerprints)
+    {
+        var entities = fingerprints.Select(f => new FingerprintEntity
         {
-            MusicId = inserted.Id,
+            MusicId = musicId,
             Token = f.Token,
-            AnchorTime = f.AnchorTime
+            AnchorTime = f.AnchorTime,
         }).ToList();
 
-        await _fingerprintRepo.InsertBatch(fingerprints);
-
-        return await MapMusicAsync(inserted.Id);
+        await _fingerprintRepo.InsertBatch(entities);
     }
 
     private async Task<MusicDto?> MapMusicAsync(int musicId)
@@ -121,7 +125,7 @@ public class MusicCreationService
             Title = title,
             ArtistId = artistId,
             CoverImageUrl = dto.CoverImageUrl ?? string.Empty,
-            ReleaseYear = NormalizeYear(dto.ReleaseYear)
+            ReleaseYear = NormalizeYear(dto.ReleaseYear),
         };
 
         var inserted = await _albumRepo.Insert(album);

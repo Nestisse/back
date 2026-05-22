@@ -6,8 +6,6 @@ using Microsoft.AspNetCore.Mvc;
 using Services;
 using Shared;
 
-
-
 namespace backend.Controllers;
 
 [ApiController]
@@ -31,7 +29,6 @@ public class MusicController : ControllerBase
         _logger = logger;
     }
 
-
     [HttpPost("match")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -48,19 +45,23 @@ public class MusicController : ControllerBase
             MusicDto? music = await _musicRepository.GetById(matchId.Value);
             if (music == null)
             {
-                _logger.LogWarning("Match found with ID {MatchId}, but no corresponding music found in repository.", matchId.Value);
+                _logger.LogWarning(
+                    "Match found with ID {MatchId}, but no corresponding music found in repository.",
+                    matchId.Value);
                 return NotFound();
             }
             return Ok(music);
         }
         catch (Exception ex)
         {
-            _logger.LogError("An error occurred while processing the match request : {Message}", ex.Message);
-            return StatusCode(StatusCodes.Status500InternalServerError, "An error occurred while processing the request.");
+            _logger.LogError(
+                "An error occurred while processing the match request : {Message}",
+                ex.Message);
+            return StatusCode(
+                StatusCodes.Status500InternalServerError,
+                "An error occurred while processing the request.");
         }
-
     }
-
 
     [HttpGet("{id}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -109,7 +110,9 @@ public class MusicController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Unexpected error creating music");
-            return StatusCode(StatusCodes.Status500InternalServerError, new { Error = "An unexpected error occurred." });
+            return StatusCode(
+                StatusCodes.Status500InternalServerError,
+                new { Error = "An unexpected error occurred." });
         }
     }
 }

@@ -6,7 +6,6 @@ namespace Entities;
 
 public class AppDB : IdentityDbContext<IdentityUser, IdentityRole, string>
 {
-
     public DbSet<ArtistEntity> Artists { get; set; }
     public DbSet<AlbumEntity> Albums { get; set; }
     public DbSet<MusicEntity> Musics { get; set; }
