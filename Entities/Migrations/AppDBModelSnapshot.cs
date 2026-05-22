@@ -88,18 +88,16 @@ namespace Entities.Migrations
 
             modelBuilder.Entity("Entities.FingerprintEntity", b =>
                 {
+                    b.Property<int>("MusicId")
+                        .HasColumnType("integer");
+
                     b.Property<long>("Token")
                         .HasColumnType("bigint");
 
                     b.Property<int>("AnchorTime")
                         .HasColumnType("integer");
 
-                    b.Property<int>("MusicId")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Token", "AnchorTime");
-
-                    b.HasIndex("MusicId");
+                    b.HasKey("MusicId", "Token", "AnchorTime");
 
                     b.HasIndex("Token");
 

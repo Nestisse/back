@@ -3,6 +3,8 @@ using Dto.Music.Requests;
 using Dto.Query;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Services;
 using Shared;
 
@@ -107,6 +109,15 @@ public class MusicController : ControllerBase
         {
             _logger.LogWarning(ex, "Music creation rejected");
             return Conflict(new { Error = ex.Message });
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" })
+        {
+            _logger.LogWarning(ex, "Fingerprint insert conflict");
+            return Conflict(new
+            {
+                Error =
+                    "Some fingerprints could not be stored (duplicate key)."
+            });
         }
         catch (Exception ex)
         {

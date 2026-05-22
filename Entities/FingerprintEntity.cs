@@ -6,7 +6,7 @@ namespace Entities;
 
 
 [Index(nameof(Token))]
-[PrimaryKey(nameof(Token), nameof(AnchorTime))]
+[PrimaryKey(nameof(MusicId), nameof(Token), nameof(AnchorTime))]
 public class FingerprintEntity
 {
     [Range(1, long.MaxValue)]

@@ -158,10 +158,10 @@ internal static class Program
                 connection,
                 sqlTimeoutSeconds,
                 """
-                INSERT INTO "Fingerprints" ("Token", "AnchorTime", "MusicId")
-                SELECT "Token", "AnchorTime", "MusicId"
+                INSERT INTO "Fingerprints" ("MusicId", "Token", "AnchorTime")
+                SELECT "MusicId", "Token", "AnchorTime"
                 FROM fingerprints_stage
-                ON CONFLICT ("Token", "AnchorTime") DO NOTHING;
+                ON CONFLICT ("MusicId", "Token", "AnchorTime") DO NOTHING;
                 """,
                 transaction
             );

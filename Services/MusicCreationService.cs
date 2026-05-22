@@ -120,12 +120,21 @@ public class MusicCreationService
 
     private async Task InsertFingerprintsAsync(int musicId, List<FingerprintCreateItem> fingerprints)
     {
-        var entities = fingerprints.Select(f => new FingerprintEntity
+        var entities = fingerprints
+            .GroupBy(f => (f.Token, f.AnchorTime))
+            .Select(g => g.First())
+            .Select(f => new FingerprintEntity
+            {
+                MusicId = musicId,
+                Token = f.Token,
+                AnchorTime = f.AnchorTime,
+            })
+            .ToList();
+
+        if (entities.Count == 0)
         {
-            MusicId = musicId,
-            Token = f.Token,
-            AnchorTime = f.AnchorTime,
-        }).ToList();
+            throw new ArgumentException("At least one unique fingerprint is required.");
+        }
 
         await _fingerprintRepo.InsertBatch(entities);
     }

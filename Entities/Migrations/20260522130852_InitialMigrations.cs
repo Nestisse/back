@@ -223,7 +223,7 @@ namespace Entities.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Fingerprints", x => new { x.Token, x.AnchorTime });
+                    table.PrimaryKey("PK_Fingerprints", x => new { x.MusicId, x.Token, x.AnchorTime });
                     table.ForeignKey(
                         name: "FK_Fingerprints_Musics_MusicId",
                         column: x => x.MusicId,
@@ -297,11 +297,6 @@ namespace Entities.Migrations
                 table: "AspNetUsers",
                 column: "NormalizedUserName",
                 unique: true);
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Fingerprints_MusicId",
-                table: "Fingerprints",
-                column: "MusicId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Fingerprints_Token",

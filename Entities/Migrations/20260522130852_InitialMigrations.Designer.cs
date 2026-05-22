@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Entities.Migrations
 {
     [DbContext(typeof(AppDB))]
-    [Migration("20260512135539_InitialMigrations")]
+    [Migration("20260522130852_InitialMigrations")]
     partial class InitialMigrations
     {
         /// <inheritdoc />
@@ -91,18 +91,16 @@ namespace Entities.Migrations
 
             modelBuilder.Entity("Entities.FingerprintEntity", b =>
                 {
+                    b.Property<int>("MusicId")
+                        .HasColumnType("integer");
+
                     b.Property<long>("Token")
                         .HasColumnType("bigint");
 
                     b.Property<int>("AnchorTime")
                         .HasColumnType("integer");
 
-                    b.Property<int>("MusicId")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Token", "AnchorTime");
-
-                    b.HasIndex("MusicId");
+                    b.HasKey("MusicId", "Token", "AnchorTime");
 
                     b.HasIndex("Token");
 
