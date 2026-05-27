@@ -66,6 +66,20 @@ services:
     volumes:
       - shazzamaleykum_datakeys:/root/.aspnet/DataProtection-Keys
 
+  administration:
+    image: registry.isima.fr/zzazzam/administration:latest
+    ports:
+      - "${ADMIN_PORT:-55457}:3000"
+    restart: unless-stopped
+    environment:
+      API_URL: http://shazzamaleykum_backend:8080
+      JWT_SECRET: ${JWT_SECRET}
+      BODY_SIZE_LIMIT: ${BODY_SIZE_LIMIT:-32M}
+      ORIGIN: ${ADMIN_ORIGIN}
+    depends_on:
+      shazzamaleykum_backend:
+        condition: service_started
+
 volumes:
   shazzamaleykum_pgdata:
   shazzamaleykum_datakeys:

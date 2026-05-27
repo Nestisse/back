@@ -73,6 +73,22 @@ services:
       db-seed-app-data:
         condition: service_completed_successfully
 
+  administration:
+    build:
+      context: ../administration
+      dockerfile: Dockerfile
+    ports:
+      - "${ADMIN_PORT:-55457}:3000"
+    restart: unless-stopped
+    environment:
+      API_URL: http://shazzamaleykum_backend:8080
+      JWT_SECRET: ${JWT_SECRET:-dev-secret}
+      BODY_SIZE_LIMIT: ${BODY_SIZE_LIMIT:-32M}
+      ORIGIN: ${ADMIN_ORIGIN:-http://localhost:55457}
+    depends_on:
+      shazzamaleykum_backend:
+        condition: service_started
+
 volumes:
   shazzamaleykum_dev_pgdata:
   shazzamaleykum_dev_datakeys:
