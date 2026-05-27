@@ -7,10 +7,10 @@ namespace Services;
 
 public class MusicService : IMusicRepository<MusicDto>
 {
-    private readonly IMusicRepository<MusicEntity> _musicRepository;
+    private readonly IMusicPersistenceRepository<MusicEntity> _musicRepository;
     private readonly IMapper _mapper;
 
-    public MusicService(IMusicRepository<MusicEntity> musicRepository, IMapper mapper)
+    public MusicService(IMusicPersistenceRepository<MusicEntity> musicRepository, IMapper mapper)
     {
         _musicRepository = musicRepository;
         _mapper = mapper;
@@ -20,5 +20,17 @@ public class MusicService : IMusicRepository<MusicDto>
     {
         var musicEntity = await _musicRepository.GetById(id);
         return musicEntity == null ? null : _mapper.Map<MusicDto>(musicEntity);
+    }
+
+    public async Task<bool> DeleteAsync(int id)
+    {
+        var musicEntity = await _musicRepository.GetById(id);
+        if (musicEntity == null)
+        {
+            return false;
+        }
+
+        await _musicRepository.DeleteAsync(id);
+        return true;
     }
 }

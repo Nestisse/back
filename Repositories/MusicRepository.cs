@@ -40,8 +40,7 @@ public class MusicRepository : GenericRepository<MusicEntity>, IMusicPersistence
             return;
         }
 
-        await Context.Database.ExecuteSqlInterpolatedAsync(
-            $"""DELETE FROM "Fingerprints" WHERE "MusicId" = {id}""");
+        // Fingerprints for this music are removed by FK ON DELETE CASCADE (see InitialMigrations).
         Set.Remove(entity);
         await Context.SaveChangesAsync();
     }

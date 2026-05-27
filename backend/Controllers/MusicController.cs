@@ -16,16 +16,19 @@ public class MusicController : ControllerBase
 {
     private readonly ILogger<MusicController> _logger;
     private readonly IMusicRepository<MusicDto> _musicRepository;
+    private readonly MusicService _musicService;
     private readonly MusicCreationService _musicCreationService;
     private readonly IMatcher<MatchQueryDto> _matcher;
 
     public MusicController(
         IMusicRepository<MusicDto> musicRepository,
+        MusicService musicService,
         MusicCreationService musicCreationService,
         IMatcher<MatchQueryDto> matcher,
         ILogger<MusicController> logger)
     {
         _musicRepository = musicRepository;
+        _musicService = musicService;
         _musicCreationService = musicCreationService;
         _matcher = matcher;
         _logger = logger;
@@ -76,6 +79,16 @@ public class MusicController : ControllerBase
             return NotFound();
         }
         return Ok(music);
+    }
+
+    [Authorize(Policy = "AdminOnly")]
+    [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteMusic(int id)
+    {
+        var deleted = await _musicService.DeleteAsync(id);
+        return deleted ? NoContent() : NotFound();
     }
 
     [Authorize(Policy = "AdminOnly")]

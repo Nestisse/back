@@ -32,7 +32,9 @@ public static class ServicesExtensions
             useStubs ? new StubAlbumRepository() : ActivatorUtilities.CreateInstance<AlbumRepository>(sp));
         services.AddScoped<IArtistRepository<ArtistEntity>>(sp =>
             useStubs ? new StubArtistRepository() : ActivatorUtilities.CreateInstance<ArtistRepository>(sp));
-        services.AddScoped<IAlbumRepository<AlbumEntity, AlbumWithMusicsDto>, AlbumService>();
+        services.AddScoped<AlbumService>();
+        services.AddScoped<IAlbumRepository<AlbumEntity, AlbumWithMusicsDto>>(sp =>
+            sp.GetRequiredService<AlbumService>());
 
         services.AddScoped<IMatcher<MatchQueryDto>>(sp =>
             useStubs ? new StubMatcher() : ActivatorUtilities.CreateInstance<MatchingService>(sp));

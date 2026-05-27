@@ -44,6 +44,30 @@ public class StubAlbumRepository : IAlbumRepository<AlbumEntity>
         return Task.FromResult<AlbumEntity?>(album);
     }
 
+    public Task<List<AlbumEntity>> ListForCatalogAsync()
+    {
+        var list = _albums
+            .OrderBy(a => a.Artist?.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(a => a.Title, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        return Task.FromResult(list);
+    }
+
+    public Task<AlbumEntity?> UpdateAsync(AlbumEntity album)
+    {
+        var existing = _albums.FirstOrDefault(a => a.Id == album.Id);
+        if (existing == null)
+        {
+            return Task.FromResult<AlbumEntity?>(null);
+        }
+
+        existing.Title = album.Title;
+        existing.ArtistId = album.ArtistId;
+        existing.CoverImageUrl = album.CoverImageUrl;
+        existing.ReleaseYear = album.ReleaseYear;
+        return Task.FromResult<AlbumEntity?>(existing);
+    }
+
     private static List<AlbumEntity> LoadFromCsv(string csvPath)
     {
         return StubCsvLoader.Load(

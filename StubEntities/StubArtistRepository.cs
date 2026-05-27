@@ -30,6 +30,23 @@ public class StubArtistRepository : IArtistRepository<ArtistEntity>
         return Task.FromResult<ArtistEntity?>(artist);
     }
 
+    public Task<List<ArtistEntity>> SearchByNameAsync(string query, int limit = 15)
+    {
+        var trimmed = query.Trim();
+        if (trimmed.Length == 0)
+        {
+            return Task.FromResult<List<ArtistEntity>>([]);
+        }
+
+        var results = _artists
+            .Where(a => a.Name.Contains(trimmed, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(a => a.Name)
+            .Take(limit)
+            .ToList();
+
+        return Task.FromResult(results);
+    }
+
     public Task<ArtistEntity?> Insert(ArtistEntity artist)
     {
         var newId = _artists.Count == 0 ? 1 : _artists.Max(a => a.Id) + 1;

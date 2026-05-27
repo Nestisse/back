@@ -11,6 +11,8 @@ public class AlbumProfile : Profile
         CreateMap<AlbumDto, AlbumEntity>();
 
         CreateMap<AlbumEntity, AlbumWithMusicsDto>();
+        CreateMap<AlbumEntity, AlbumListItemDto>()
+            .ForMember(d => d.MusicCount, o => o.MapFrom(s => s.Musics.Count));
         CreateMap<MusicEntity, MusicSummaryDto>();
     }
 }

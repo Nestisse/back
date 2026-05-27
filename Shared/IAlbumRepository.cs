@@ -10,5 +10,8 @@ public interface IAlbumRepository<TInput, TOutput> where TInput : class where TO
 
 public interface IAlbumRepository<T> : IAlbumRepository<T, T> where T : class
 {
+    Task<List<T>> ListForCatalogAsync();
+
+    Task<T?> UpdateAsync(T album);
 }
 

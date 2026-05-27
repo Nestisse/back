@@ -1,8 +1,10 @@
 using AutoMapper;
 using Dto.Music;
+using Dto.Music.Requests;
 using Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Services;
 using Shared;
 
 namespace backend.Controllers;
@@ -11,21 +13,29 @@ namespace backend.Controllers;
 [Route("api/[controller]")]
 public class AlbumController : ControllerBase
 {
-    private readonly IAlbumRepository<AlbumEntity, AlbumWithMusicsDto> _albumRepository;
+    private readonly AlbumService _albumService;
     private readonly IAlbumRepository<AlbumEntity> _albumEntityRepository;
     private readonly IArtistRepository<ArtistEntity> _artistRepository;
     private readonly IMapper _mapper;
 
     public AlbumController(
-        IAlbumRepository<AlbumEntity, AlbumWithMusicsDto> albumRepository,
+        AlbumService albumService,
         IAlbumRepository<AlbumEntity> albumEntityRepository,
         IArtistRepository<ArtistEntity> artistRepository,
         IMapper mapper)
     {
-        _albumRepository = albumRepository;
+        _albumService = albumService;
         _albumEntityRepository = albumEntityRepository;
         _artistRepository = artistRepository;
         _mapper = mapper;
+    }
+
+    [Authorize(Policy = "AdminOnly")]
+    [HttpGet]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<ActionResult<List<AlbumListItemDto>>> ListAlbums()
+    {
+        return Ok(await _albumService.ListAsync());
     }
 
     [Authorize(Policy = "AdminOnly")]
@@ -59,17 +69,36 @@ public class AlbumController : ControllerBase
         return Ok(_mapper.Map<AlbumDto>(albumEntity));
     }
 
+    [Authorize(Policy = "AdminOnly")]
     [HttpGet("{id:int}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<AlbumWithMusicsDto?>> GetAlbumById(int id)
+    public async Task<ActionResult<AlbumWithMusicsDto>> GetAlbumById(int id)
     {
-        var album = await _albumRepository.GetByIdWithMusics(id);
+        var album = await _albumService.GetByIdWithMusics(id);
         if (album == null)
         {
             return NotFound();
         }
 
         return Ok(album);
+    }
+
+    [Authorize(Policy = "AdminOnly")]
+    [HttpPatch("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<AlbumWithMusicsDto>> UpdateAlbum(int id, [FromBody] AlbumUpdateRequest request)
+    {
+        try
+        {
+            var updated = await _albumService.UpdateAsync(id, request);
+            return updated == null ? NotFound() : Ok(updated);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { Error = ex.Message });
+        }
     }
 }

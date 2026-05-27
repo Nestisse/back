@@ -18,6 +18,22 @@ public class ArtistRepository : GenericRepository<ArtistEntity>, IArtistReposito
         return await Set.FirstOrDefaultAsync(a => a.Name == name);
     }
 
+    public async Task<List<ArtistEntity>> SearchByNameAsync(string query, int limit = 15)
+    {
+        var trimmed = query.Trim();
+        if (trimmed.Length == 0)
+        {
+            return [];
+        }
+
+        var pattern = $"%{trimmed}%";
+        return await Set
+            .Where(a => EF.Functions.ILike(a.Name, pattern))
+            .OrderBy(a => a.Name)
+            .Take(limit)
+            .ToListAsync();
+    }
+
     public async Task<ArtistEntity?> Insert(ArtistEntity artist)
     {
         var entity = await Set.AddAsync(artist);
