@@ -85,16 +85,33 @@ default:
   image: curlimages/curl:latest
   dependencies:
     - "🔖 Push image vers Harbor"
+  variables:
+    DEPLOY_WEBHOOK_URL: https://webhooks.hucode.fr/hooks/deploy-zzazzam
+    DEPLOY_TIMEOUT_SECONDS: "600"
   script:
     - |
-      curl --fail --silent --show-error -X POST \
-      -H "X-Gitlab-Token: $WEBHOOK_SECRET" \
-      -H "Content-Type: application/json" \
-      -d "{
-            \"registry_user\": \"$HARBOR_USERNAME\",
-            \"registry_password\": \"$HARBOR_PASSWORD\"
-          }" \
-      https://webhooks.hucode.fr/hooks/deploy-zzazzam
+      set -e
+      echo "=== Déploiement production (VPS) ==="
+      deploy_log="$(mktemp)"
+      trap 'rm -f "$deploy_log"' EXIT
+      http_code=$(curl -sS -o "$deploy_log" -w "%{http_code}" \
+        --max-time "$DEPLOY_TIMEOUT_SECONDS" \
+        -X POST \
+        -H "X-Gitlab-Token: $WEBHOOK_SECRET" \
+        -H "Content-Type: application/json" \
+        -d "{
+              \"registry_user\": \"$HARBOR_USERNAME\",
+              \"registry_password\": \"$HARBOR_PASSWORD\"
+            }" \
+        "$DEPLOY_WEBHOOK_URL")
+      echo "HTTP ${http_code}"
+      echo "=== Logs deploy.sh (VPS) ==="
+      cat "$deploy_log"
+      if [ "$http_code" != "200" ]; then
+        echo "Échec du déploiement (HTTP ${http_code})."
+        exit 1
+      fi
+      echo "=== Déploiement terminé avec succès ==="
   when: manual
   only:
     - master
