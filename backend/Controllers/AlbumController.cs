@@ -101,4 +101,34 @@ public class AlbumController : ControllerBase
             return Conflict(new { Error = ex.Message });
         }
     }
+
+    [Authorize(Policy = "AdminOnly")]
+    [HttpDelete("bulk")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<AlbumBulkDeleteResponse>> DeleteAlbumsBulk(
+        [FromBody] AlbumBulkDeleteRequest request)
+    {
+        if (request.Ids.Count == 0)
+        {
+            return BadRequest(new { Error = "At least one album id is required." });
+        }
+
+        var result = await _albumService.DeleteManyAsync(request.Ids);
+        return Ok(new AlbumBulkDeleteResponse
+        {
+            DeletedCount = result.DeletedIds.Count,
+            NotFoundIds = result.NotFoundIds.ToList(),
+        });
+    }
+
+    [Authorize(Policy = "AdminOnly")]
+    [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteAlbum(int id)
+    {
+        var deleted = await _albumService.DeleteAsync(id);
+        return deleted ? NoContent() : NotFound();
+    }
 }

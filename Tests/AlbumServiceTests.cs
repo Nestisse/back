@@ -57,7 +57,7 @@ public class AlbumServiceTests
         var albumRepo = new Mock<IAlbumRepository<AlbumEntity>>();
         albumRepo.Setup(r => r.ListForCatalogAsync()).ReturnsAsync(albums);
 
-        var sut = new AlbumService(albumRepo.Object, Mock.Of<IArtistRepository<ArtistEntity>>(), CreateMapper());
+        var sut = new AlbumService(albumRepo.Object, CreateMapper());
 
         var list = await sut.ListAsync();
 
@@ -70,26 +70,23 @@ public class AlbumServiceTests
     public async Task UpdateAsync_ChangesTitleAndYear()
     {
         var artist = new ArtistEntity { Id = 1, Name = "Nova" };
-        var album = new AlbumEntity
+        var updated = new AlbumEntity
         {
             Id = 10,
-            Title = "Old",
+            Title = "New Title",
             ArtistId = 1,
             Artist = artist,
             CoverImageUrl = "",
-            ReleaseYear = 2020,
+            ReleaseYear = 2025,
             Musics = [],
         };
 
         var albumRepo = new Mock<IAlbumRepository<AlbumEntity>>();
-        albumRepo.Setup(r => r.GetByIdWithMusics(10)).ReturnsAsync(album);
-        albumRepo.Setup(r => r.GetByTitleAndArtistAsync("New Title", 1)).ReturnsAsync((AlbumEntity?)null);
-        albumRepo.Setup(r => r.UpdateAsync(It.IsAny<AlbumEntity>())).ReturnsAsync((AlbumEntity a) => a);
+        albumRepo
+            .Setup(r => r.UpdateCatalogAsync(10, "New Title", "Nova", "", 2025))
+            .ReturnsAsync(updated);
 
-        var artistRepo = new Mock<IArtistRepository<ArtistEntity>>();
-        artistRepo.Setup(a => a.GetByNameAsync("Nova")).ReturnsAsync(artist);
-
-        var sut = new AlbumService(albumRepo.Object, artistRepo.Object, CreateMapper());
+        var sut = new AlbumService(albumRepo.Object, CreateMapper());
 
         var result = await sut.UpdateAsync(10, new AlbumUpdateRequest
         {
@@ -106,18 +103,12 @@ public class AlbumServiceTests
     [Fact]
     public async Task UpdateAsync_WhenTitleArtistConflictOnOtherAlbum_Throws()
     {
-        var artist = new ArtistEntity { Id = 1, Name = "Nova" };
-        var album = new AlbumEntity { Id = 10, Title = "Mine", ArtistId = 1, Artist = artist, Musics = [] };
-        var other = new AlbumEntity { Id = 99, Title = "Taken", ArtistId = 1 };
-
         var albumRepo = new Mock<IAlbumRepository<AlbumEntity>>();
-        albumRepo.Setup(r => r.GetByIdWithMusics(10)).ReturnsAsync(album);
-        albumRepo.Setup(r => r.GetByTitleAndArtistAsync("Taken", 1)).ReturnsAsync(other);
+        albumRepo
+            .Setup(r => r.UpdateCatalogAsync(10, "Taken", "Nova", "", null))
+            .ThrowsAsync(new InvalidOperationException("Conflict"));
 
-        var artistRepo = new Mock<IArtistRepository<ArtistEntity>>();
-        artistRepo.Setup(a => a.GetByNameAsync("Nova")).ReturnsAsync(artist);
-
-        var sut = new AlbumService(albumRepo.Object, artistRepo.Object, CreateMapper());
+        var sut = new AlbumService(albumRepo.Object, CreateMapper());
 
         var act = () => sut.UpdateAsync(10, new AlbumUpdateRequest
         {
@@ -129,29 +120,24 @@ public class AlbumServiceTests
     }
 
     [Fact]
-    public async Task UpdateAsync_CreatesArtistWhenRenamed()
+    public async Task UpdateAsync_DelegatesToRepositoryUpdateCatalog()
     {
-        var oldArtist = new ArtistEntity { Id = 1, Name = "Nova" };
-        var newArtist = new ArtistEntity { Id = 2, Name = "Lyra" };
-        var album = new AlbumEntity
+        var artist = new ArtistEntity { Id = 2, Name = "Lyra" };
+        var updated = new AlbumEntity
         {
             Id = 10,
             Title = "LP",
-            ArtistId = 1,
-            Artist = oldArtist,
+            ArtistId = 2,
+            Artist = artist,
             Musics = [],
         };
 
         var albumRepo = new Mock<IAlbumRepository<AlbumEntity>>();
-        albumRepo.Setup(r => r.GetByIdWithMusics(10)).ReturnsAsync(album);
-        albumRepo.Setup(r => r.GetByTitleAndArtistAsync("LP", 2)).ReturnsAsync((AlbumEntity?)null);
-        albumRepo.Setup(r => r.UpdateAsync(It.IsAny<AlbumEntity>())).ReturnsAsync((AlbumEntity a) => a);
+        albumRepo
+            .Setup(r => r.UpdateCatalogAsync(10, "LP", "Lyra", "", null))
+            .ReturnsAsync(updated);
 
-        var artistRepo = new Mock<IArtistRepository<ArtistEntity>>();
-        artistRepo.Setup(a => a.GetByNameAsync("Lyra")).ReturnsAsync((ArtistEntity?)null);
-        artistRepo.Setup(a => a.Insert(It.Is<ArtistEntity>(e => e.Name == "Lyra"))).ReturnsAsync(newArtist);
-
-        var sut = new AlbumService(albumRepo.Object, artistRepo.Object, CreateMapper());
+        var sut = new AlbumService(albumRepo.Object, CreateMapper());
 
         var result = await sut.UpdateAsync(10, new AlbumUpdateRequest
         {
@@ -160,6 +146,20 @@ public class AlbumServiceTests
         });
 
         result!.Artist.Name.Should().Be("Lyra");
-        artistRepo.Verify(a => a.Insert(It.IsAny<ArtistEntity>()), Times.Once);
+        albumRepo.Verify(
+            r => r.UpdateCatalogAsync(10, "LP", "Lyra", "", null),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_DelegatesToRepository()
+    {
+        var albumRepo = new Mock<IAlbumRepository<AlbumEntity>>();
+        albumRepo.Setup(r => r.DeleteAsync(10)).ReturnsAsync(true);
+
+        var sut = new AlbumService(albumRepo.Object, CreateMapper());
+
+        (await sut.DeleteAsync(10)).Should().BeTrue();
+        albumRepo.Verify(r => r.DeleteAsync(10), Times.Once);
     }
 }

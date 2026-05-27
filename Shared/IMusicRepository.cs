@@ -14,4 +14,9 @@ public interface IMusicPersistenceRepository<T> : IMusicRepository<T> where T : 
     Task<T?> GetByTitleAndAlbumAsync(string title, int albumId);
 
     Task DeleteAsync(int id);
+
+    /// <summary>
+    /// Crée morceau, album/artistes et fingerprints en une transaction atomique.
+    /// </summary>
+    Task<T?> CreateCatalogAsync(MusicCatalogCreate create);
 }

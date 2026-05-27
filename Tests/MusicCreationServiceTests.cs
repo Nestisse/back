@@ -26,9 +26,9 @@ public class MusicCreationServiceTests
                 Title = album.Title,
                 Artist = new ArtistDto { Id = ar.Id, Name = ar.Name },
                 CoverImageUrl = string.IsNullOrEmpty(album.CoverImageUrl) ? null : album.CoverImageUrl,
-                ReleaseYear = album.ReleaseYear
+                ReleaseYear = album.ReleaseYear,
             },
-            FeaturingArtists = e.FeaturingArtists.Select(a => new ArtistDto { Id = a.Id, Name = a.Name }).ToList()
+            FeaturingArtists = e.FeaturingArtists.Select(a => new ArtistDto { Id = a.Id, Name = a.Name }).ToList(),
         };
     }
 
@@ -48,12 +48,12 @@ public class MusicCreationServiceTests
             Album = new AlbumCreateRequest
             {
                 Title = albumTitle,
-                MainArtist = new ArtistNameRequest { Name = mainArtistName }
+                MainArtist = new ArtistNameRequest { Name = mainArtistName },
             },
             Fingerprints = new List<FingerprintCreateItem>
             {
-                new() { Token = 42L, AnchorTime = 10 }
-            }
+                new() { Token = 42L, AnchorTime = 10 },
+            },
         };
 
     private static MusicEntity HydratedMusic(MusicEntity m, AlbumEntity album, List<ArtistEntity>? featuring = null)
@@ -65,7 +65,7 @@ public class MusicCreationServiceTests
     }
 
     [Fact]
-    public async Task CreateAsync_AddsTrack_ToExistingAlbum_WhenArtistAndAlbumAlreadyExist()
+    public async Task CreateAsync_DelegatesToRepositoryCreateCatalog()
     {
         var artist = new ArtistEntity { Id = 7, Name = "Nova" };
         var album = new AlbumEntity
@@ -75,184 +75,46 @@ public class MusicCreationServiceTests
             ArtistId = artist.Id,
             Artist = artist,
             CoverImageUrl = "",
-            ReleaseYear = 2024
+            ReleaseYear = 2024,
         };
+        var music = HydratedMusic(
+            new MusicEntity { Id = 100, Title = "Track A", Duration = 120, AlbumId = 20 },
+            album);
 
-        var artistRepo = new Mock<IArtistRepository<ArtistEntity>>();
-        artistRepo.Setup(a => a.GetByNameAsync("Nova")).ReturnsAsync(artist);
-        artistRepo.Setup(a => a.Insert(It.IsAny<ArtistEntity>())).ThrowsAsync(new InvalidOperationException("artist insert should not run"));
-
-        var albumRepo = new Mock<IAlbumRepository<AlbumEntity>>();
-        albumRepo.Setup(a => a.GetByTitleAndArtistAsync("Echoes", 7)).ReturnsAsync(album);
-        albumRepo.Setup(a => a.Insert(It.IsAny<AlbumEntity>())).ThrowsAsync(new InvalidOperationException("album insert should not run"));
-
-        MusicEntity? insertedMusic = null;
         var musicRepo = new Mock<IMusicPersistenceRepository<MusicEntity>>();
-        musicRepo.Setup(m => m.GetByTitleAndAlbumAsync("Track A", 20)).ReturnsAsync((MusicEntity?)null);
-        musicRepo.Setup(m => m.Insert(It.IsAny<MusicEntity>())).ReturnsAsync((MusicEntity x) =>
-        {
-            insertedMusic = x;
-            x.Id = 100;
-            return x;
-        });
-        musicRepo.Setup(m => m.GetById(100)).Returns(() =>
-            Task.FromResult<MusicEntity?>(HydratedMusic(insertedMusic!, album)));
+        musicRepo
+            .Setup(m => m.CreateCatalogAsync(It.IsAny<MusicCatalogCreate>()))
+            .ReturnsAsync(music);
 
-        List<FingerprintEntity>? batch = null;
-        var fpRepo = new Mock<IFingerprintsRepository<FingerprintEntity>>();
-        fpRepo.Setup(f => f.InsertBatch(It.IsAny<List<FingerprintEntity>>()))
-            .Callback<List<FingerprintEntity>>(l => batch = l)
-            .Returns(Task.CompletedTask);
-
-        var sut = new MusicCreationService(musicRepo.Object, artistRepo.Object, albumRepo.Object, fpRepo.Object, CreateMapper());
+        var sut = new MusicCreationService(musicRepo.Object, CreateMapper());
 
         var dto = await sut.CreateAsync(BaseRequest("Track A", "Echoes", "Nova"));
 
         dto.Should().NotBeNull();
         dto!.Album.Id.Should().Be(20);
         dto.Title.Should().Be("Track A");
-        insertedMusic!.AlbumId.Should().Be(20);
-        batch.Should().HaveCount(1);
-        batch![0].MusicId.Should().Be(100);
-        batch[0].Token.Should().Be(42L);
-        artistRepo.Verify(a => a.Insert(It.IsAny<ArtistEntity>()), Times.Never);
-        albumRepo.Verify(a => a.Insert(It.IsAny<AlbumEntity>()), Times.Never);
+        musicRepo.Verify(
+            m => m.CreateCatalogAsync(
+                It.Is<MusicCatalogCreate>(c =>
+                    c.Title == "Track A"
+                    && c.AlbumTitle == "Echoes"
+                    && c.MainArtistName == "Nova"
+                    && c.Fingerprints.Count == 1)),
+            Times.Once);
     }
 
     [Fact]
-    public async Task CreateAsync_CreatesArtist_Album_AndTrack_WhenNeitherExists()
+    public async Task CreateAsync_WhenRepositoryThrows_Propagates()
     {
-        var artistRepo = new Mock<IArtistRepository<ArtistEntity>>();
-        artistRepo.Setup(a => a.GetByNameAsync("Lyra")).ReturnsAsync((ArtistEntity?)null);
-        artistRepo.Setup(a => a.Insert(It.Is<ArtistEntity>(e => e.Name == "Lyra")))
-            .ReturnsAsync((ArtistEntity e) =>
-            {
-                e.Id = 1;
-                return e;
-            });
-
-        var albumRepo = new Mock<IAlbumRepository<AlbumEntity>>();
-        albumRepo.Setup(a => a.GetByTitleAndArtistAsync("Debut", 1)).ReturnsAsync((AlbumEntity?)null);
-        AlbumEntity? createdAlbum = null;
-        albumRepo.Setup(a => a.Insert(It.IsAny<AlbumEntity>())).ReturnsAsync((AlbumEntity al) =>
-        {
-            createdAlbum = al;
-            al.Id = 50;
-            return al;
-        });
-
-        MusicEntity? insertedMusic = null;
         var musicRepo = new Mock<IMusicPersistenceRepository<MusicEntity>>();
-        musicRepo.Setup(m => m.GetByTitleAndAlbumAsync("First Song", 50)).ReturnsAsync((MusicEntity?)null);
-        musicRepo.Setup(m => m.Insert(It.IsAny<MusicEntity>())).ReturnsAsync((MusicEntity x) =>
-        {
-            insertedMusic = x;
-            x.Id = 200;
-            return x;
-        });
+        musicRepo
+            .Setup(m => m.CreateCatalogAsync(It.IsAny<MusicCatalogCreate>()))
+            .ThrowsAsync(new InvalidOperationException("duplicate"));
 
-        var resolvedArtist = new ArtistEntity { Id = 1, Name = "Lyra" };
-        musicRepo.Setup(m => m.GetById(200)).Returns(() =>
-            Task.FromResult<MusicEntity?>(HydratedMusic(insertedMusic!, new AlbumEntity
-            {
-                Id = 50,
-                Title = "Debut",
-                ArtistId = 1,
-                Artist = resolvedArtist,
-                CoverImageUrl = "",
-                ReleaseYear = DateTime.UtcNow.Year
-            })));
-
-        var fpRepo = new Mock<IFingerprintsRepository<FingerprintEntity>>();
-        fpRepo.Setup(f => f.InsertBatch(It.IsAny<List<FingerprintEntity>>())).Returns(Task.CompletedTask);
-
-        var sut = new MusicCreationService(musicRepo.Object, artistRepo.Object, albumRepo.Object, fpRepo.Object, CreateMapper());
-
-        var dto = await sut.CreateAsync(BaseRequest("First Song", "Debut", "Lyra"));
-
-        dto.Should().NotBeNull();
-        artistRepo.Verify(a => a.Insert(It.IsAny<ArtistEntity>()), Times.Once);
-        albumRepo.Verify(a => a.Insert(It.IsAny<AlbumEntity>()), Times.Once);
-        insertedMusic!.AlbumId.Should().Be(50);
-        createdAlbum!.ArtistId.Should().Be(1);
-    }
-
-    [Fact]
-    public async Task CreateAsync_CreatesAlbumOnly_WhenArtistExistsButAlbumDoesNot()
-    {
-        var artist = new ArtistEntity { Id = 3, Name = "Orion" };
-
-        var artistRepo = new Mock<IArtistRepository<ArtistEntity>>();
-        artistRepo.Setup(a => a.GetByNameAsync("Orion")).ReturnsAsync(artist);
-
-        var albumRepo = new Mock<IAlbumRepository<AlbumEntity>>();
-        albumRepo.Setup(a => a.GetByTitleAndArtistAsync("Side Project", 3)).ReturnsAsync((AlbumEntity?)null);
-        AlbumEntity? createdAlbum = null;
-        albumRepo.Setup(a => a.Insert(It.IsAny<AlbumEntity>())).ReturnsAsync((AlbumEntity al) =>
-        {
-            createdAlbum = al;
-            al.Id = 60;
-            return al;
-        });
-
-        MusicEntity? insertedMusic = null;
-        var musicRepo = new Mock<IMusicPersistenceRepository<MusicEntity>>();
-        musicRepo.Setup(m => m.GetByTitleAndAlbumAsync("Bonus", 60)).ReturnsAsync((MusicEntity?)null);
-        musicRepo.Setup(m => m.Insert(It.IsAny<MusicEntity>())).ReturnsAsync((MusicEntity x) =>
-        {
-            insertedMusic = x;
-            x.Id = 300;
-            return x;
-        });
-        musicRepo.Setup(m => m.GetById(300)).Returns(() =>
-            Task.FromResult<MusicEntity?>(HydratedMusic(insertedMusic!, new AlbumEntity
-            {
-                Id = 60,
-                Title = "Side Project",
-                ArtistId = 3,
-                Artist = artist,
-                CoverImageUrl = "",
-                ReleaseYear = 2025
-            })));
-
-        var fpRepo = new Mock<IFingerprintsRepository<FingerprintEntity>>();
-        fpRepo.Setup(f => f.InsertBatch(It.IsAny<List<FingerprintEntity>>())).Returns(Task.CompletedTask);
-
-        var sut = new MusicCreationService(musicRepo.Object, artistRepo.Object, albumRepo.Object, fpRepo.Object, CreateMapper());
-
-        var dto = await sut.CreateAsync(BaseRequest("Bonus", "Side Project", "Orion"));
-
-        dto.Should().NotBeNull();
-        artistRepo.Verify(a => a.Insert(It.IsAny<ArtistEntity>()), Times.Never);
-        albumRepo.Verify(a => a.Insert(It.IsAny<AlbumEntity>()), Times.Once);
-        createdAlbum!.ArtistId.Should().Be(3);
-        insertedMusic!.AlbumId.Should().Be(60);
-    }
-
-    [Fact]
-    public async Task CreateAsync_WhenTrackAlreadyExists_Throws()
-    {
-        var artist = new ArtistEntity { Id = 1, Name = "A" };
-        var album = new AlbumEntity { Id = 2, Title = "LP", ArtistId = 1, Artist = artist, CoverImageUrl = "", ReleaseYear = 2020 };
-        var existingMusic = new MusicEntity { Id = 99, Title = "Same", Duration = 60, AlbumId = 2, Album = album };
-
-        var artistRepo = new Mock<IArtistRepository<ArtistEntity>>();
-        artistRepo.Setup(a => a.GetByNameAsync("A")).ReturnsAsync(artist);
-
-        var albumRepo = new Mock<IAlbumRepository<AlbumEntity>>();
-        albumRepo.Setup(a => a.GetByTitleAndArtistAsync("LP", 1)).ReturnsAsync(album);
-
-        var musicRepo = new Mock<IMusicPersistenceRepository<MusicEntity>>();
-        musicRepo.Setup(m => m.GetByTitleAndAlbumAsync("Same", 2)).ReturnsAsync(existingMusic);
-
-        var fpRepo = new Mock<IFingerprintsRepository<FingerprintEntity>>();
-
-        var sut = new MusicCreationService(musicRepo.Object, artistRepo.Object, albumRepo.Object, fpRepo.Object, CreateMapper());
+        var sut = new MusicCreationService(musicRepo.Object, CreateMapper());
 
         var act = () => sut.CreateAsync(BaseRequest("Same", "LP", "A"));
 
         await act.Should().ThrowAsync<InvalidOperationException>();
-        fpRepo.Verify(f => f.InsertBatch(It.IsAny<List<FingerprintEntity>>()), Times.Never);
-        musicRepo.Verify(m => m.Insert(It.IsAny<MusicEntity>()), Times.Never);
     }
 }

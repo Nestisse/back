@@ -10,16 +10,16 @@ API ASP.NET Core (API REST) avec PostgreSQL, identité JWT, et endpoint de match
 
 ## Structure du dépôt
 
-| Dossier / projet | Rôle |
-|------------------|------|
-| `backend/` | Point d’entrée web (`Program.cs`), contrôleurs, extensions DI |
-| `Entities/` | Modèle EF Core, migrations (`AppDB`) |
-| `DbSeedRunner/` | Job console de seed des données métier depuis CSV |
-| `Services/` | Logique métier (auth, matching, etc.) |
-| `Repositories/` | Accès données (implémentation “réelle”) |
-| `StubEntities/` | Données de dev en mémoire (CSV sous `StubEntities/Data/`) |
-| `Dto/`, `Shared/`, `Mappings/` | DTOs, interfaces, profiles AutoMapper |
-| `Tests/` | Tests xUnit |
+| Dossier / projet               | Rôle                                                          |
+| ------------------------------ | ------------------------------------------------------------- |
+| `backend/`                     | Point d’entrée web (`Program.cs`), contrôleurs, extensions DI |
+| `Entities/`                    | Modèle EF Core, migrations (`AppDB`)                          |
+| `DbSeedRunner/`                | Job console de seed des données métier depuis CSV             |
+| `Services/`                    | Logique métier (auth, matching, etc.)                         |
+| `Repositories/`                | Accès données (implémentation “réelle”)                       |
+| `StubEntities/`                | Données de dev en mémoire (CSV sous `StubEntities/Data/`)     |
+| `Dto/`, `Shared/`, `Mappings/` | DTOs, interfaces, profiles AutoMapper                         |
+| `Tests/`                       | Tests xUnit                                                   |
 
 ## Configuration
 
@@ -27,17 +27,17 @@ Copier `.env.example` vers `.env`, puis ajuster les valeurs.
 
 Variables notables :
 
-| Variable | Rôle |
-|----------|------|
-| `POSTGRES_*` | Connexion PostgreSQL pour Docker |
-| `JWT_SECRET`, `JWT_EXPIRATION_MINUTES` | JWT |
-| `DATA_PROTECTION_KEY_PATH` | Dossier des clés DataProtection (persisté sur le backend en dev via volume) |
-| `ADMIN_ACCOUNT_*` | Identifiants du compte admin robot (utilisés si `SEED_ADMIN_ACCOUNT=true`) |
-| `SEED_ADMIN_ACCOUNT` | `true` = au démarrage du backend, crée ou met à jour l’admin robot depuis `ADMIN_ACCOUNT_*` |
-| `STUB_ENABLED` | `true` = stubs CSV/mémoire + pas de PostgreSQL/auth obligatoires ; `false` = Postgres + repositories + matching réel |
-| `SEED_APP_DATA_FROM_CSV` | Active le service `db-seed-app-data` pour injecter les données métier depuis CSV |
-| `SEED_FINGERPRINT_SQL_TIMEOUT_SECONDS` | Timeout SQL (s) du merge fingerprints dans `DbSeedRunner` (`0` = illimité) |
-| `SEED_PARALLEL_FINGERPRINT_CSV` | Parse les CSV fingerprints en parallèle pendant le seed (`true` par défaut en compose dev) |
+| Variable                               | Rôle                                                                                                                 |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `POSTGRES_*`                           | Connexion PostgreSQL pour Docker                                                                                     |
+| `JWT_SECRET`, `JWT_EXPIRATION_MINUTES` | JWT                                                                                                                  |
+| `DATA_PROTECTION_KEY_PATH`             | Dossier des clés DataProtection (persisté sur le backend en dev via volume)                                          |
+| `ADMIN_ACCOUNT_*`                      | Identifiants du compte admin robot (utilisés si `SEED_ADMIN_ACCOUNT=true`)                                           |
+| `SEED_ADMIN_ACCOUNT`                   | `true` = au démarrage du backend, crée ou met à jour l’admin robot depuis `ADMIN_ACCOUNT_*`                          |
+| `STUB_ENABLED`                         | `true` = stubs CSV/mémoire + pas de PostgreSQL/auth obligatoires ; `false` = Postgres + repositories + matching réel |
+| `SEED_APP_DATA_FROM_CSV`               | Active le service `db-seed-app-data` pour injecter les données métier depuis CSV                                     |
+| `SEED_FINGERPRINT_SQL_TIMEOUT_SECONDS` | Timeout SQL (s) du merge fingerprints dans `DbSeedRunner` (`0` = illimité)                                           |
+| `SEED_PARALLEL_FINGERPRINT_CSV`        | Parse les CSV fingerprints en parallèle pendant le seed (`true` par défaut en compose dev)                           |
 
 En dotnet, ces variables suivent aussi la convention ASP.NET : doubles underscores → sections (`Jwt__Secret` → `Jwt:Secret`).
 
@@ -45,9 +45,9 @@ En dotnet, ces variables suivent aussi la convention ASP.NET : doubles undersc
 
 Définir dans `appsettings*.json` (ou équivalent environnement : `Matching__MinimumScore`, `Matching__MinimumWinnerRatio`) :
 
-| Clé | Rôle |
-|-----|------|
-| `Matching:MinimumScore` | Score minimum du meilleur candidat ; en dessous, retour `null` (défaut : 5) |
+| Clé                           | Rôle                                                                                                                                                                           |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Matching:MinimumScore`       | Score minimum du meilleur candidat ; en dessous, retour `null` (défaut : 5)                                                                                                    |
 | `Matching:MinimumWinnerRatio` | Le meilleur score doit être au moins ce multiple du second meilleur ; sinon retour `null` (défaut : 1.5). Si aucune autre musique n’a de score : acceptation sur le seuil seul |
 
 La fonction C++ équivalente est `match_passes_acceptance` dans `fingerprint-cpp-lib/include/fingerprint/match.hpp`.
@@ -60,11 +60,12 @@ La fonction C++ équivalente est `match_passes_acceptance` dans `fingerprint-cpp
 docker compose -f docker-compose.dev.yml --env-file .env up --build
 ```
 
-- API : [http://localhost:55455](http://localhost:55455)  
-- Swagger UI : [http://localhost:55455/swagger](http://localhost:55455/swagger)  
+- API : [http://localhost:55455](http://localhost:55455)
+- Swagger UI : [http://localhost:55455/swagger](http://localhost:55455/swagger)
 - Postgres exposé sur le host : `localhost:55456`
 
 Le service `postgres` a un healthcheck, puis la chaîne de bootstrap s’exécute avant l’API :
+
 - `db-apply-migrations` applique les migrations EF
 - `db-seed-app-data` seed les données métier (artists/albums/musics/fingerprints)
 - `shazzamaleykum_backend` démarre ensuite et seed uniquement l’Identity (roles/admin)
@@ -98,6 +99,7 @@ Contrôlé par `Stub:Enabled` (env `STUB__Enabled` / `STUB_ENABLED`).
 Les données CSV de stub sont générées depuis [fingerprint-cpp-lib](../fingerprint-cpp-lib/README.md) à partir des `samples/**/album_metadata.json` + `.wav`.
 
 Le générateur produit l’ensemble des fichiers attendus :
+
 - `Artists/artists.csv`
 - `Albums/albums.csv`
 - `Musics/musics.csv`

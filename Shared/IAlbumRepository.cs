@@ -13,5 +13,26 @@ public interface IAlbumRepository<T> : IAlbumRepository<T, T> where T : class
     Task<List<T>> ListForCatalogAsync();
 
     Task<T?> UpdateAsync(T album);
+
+    /// <summary>
+    /// Met à jour l'album et résout/crée l'artiste principal en une transaction atomique.
+    /// </summary>
+    Task<T?> UpdateCatalogAsync(
+        int id,
+        string title,
+        string mainArtistName,
+        string coverImageUrl,
+        int? releaseYear);
+
+    Task<bool> DeleteAsync(int id);
+
+    Task<AlbumBulkDeleteResult> DeleteManyAsync(IReadOnlyList<int> ids);
+}
+
+public sealed class AlbumBulkDeleteResult
+{
+    public required IReadOnlyList<int> DeletedIds { get; init; }
+
+    public required IReadOnlyList<int> NotFoundIds { get; init; }
 }
 

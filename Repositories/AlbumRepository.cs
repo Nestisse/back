@@ -66,4 +66,127 @@ public class AlbumRepository : GenericRepository<AlbumEntity>, IAlbumRepository<
         await Context.SaveChangesAsync();
         return existing;
     }
+
+    public Task<AlbumEntity?> UpdateCatalogAsync(
+        int id,
+        string title,
+        string mainArtistName,
+        string coverImageUrl,
+        int? releaseYear)
+    {
+        var db = (AppDB)Context;
+        return db.ExecuteInTransactionAsync(async () =>
+        {
+            var existing = await Set
+                .Include(a => a.Artist)
+                .Include(a => a.Musics)
+                .FirstOrDefaultAsync(a => a.Id == id);
+
+            if (existing == null)
+            {
+                return null;
+            }
+
+            var trimmedTitle = title.Trim();
+            var artist = await GetOrCreateArtistAsync(db, mainArtistName);
+
+            var conflict = await Set.FirstOrDefaultAsync(a =>
+                a.Title == trimmedTitle && a.ArtistId == artist.Id);
+            if (conflict != null && conflict.Id != id)
+            {
+                throw new InvalidOperationException(
+                    $"An album titled \"{trimmedTitle}\" already exists for artist \"{artist.Name}\".");
+            }
+
+            existing.Title = trimmedTitle;
+            existing.ArtistId = artist.Id;
+            existing.Artist = artist;
+            existing.CoverImageUrl = coverImageUrl;
+            if (releaseYear.HasValue)
+            {
+                existing.ReleaseYear = releaseYear.Value;
+            }
+
+            await Context.SaveChangesAsync();
+            return existing;
+        });
+    }
+
+    public Task<bool> DeleteAsync(int id)
+    {
+        var db = (AppDB)Context;
+        return db.ExecuteInTransactionAsync(() => DeleteAlbumCoreAsync(db, id));
+    }
+
+    public Task<AlbumBulkDeleteResult> DeleteManyAsync(IReadOnlyList<int> ids)
+    {
+        var db = (AppDB)Context;
+        return db.ExecuteInTransactionAsync(async () =>
+        {
+            var deleted = new List<int>();
+            var notFound = new List<int>();
+
+            foreach (var id in ids.Distinct())
+            {
+                if (await DeleteAlbumCoreAsync(db, id))
+                {
+                    deleted.Add(id);
+                }
+                else
+                {
+                    notFound.Add(id);
+                }
+            }
+
+            return new AlbumBulkDeleteResult
+            {
+                DeletedIds = deleted,
+                NotFoundIds = notFound,
+            };
+        });
+    }
+
+    private async Task<bool> DeleteAlbumCoreAsync(AppDB db, int id)
+    {
+        var album = await Set.FirstOrDefaultAsync(a => a.Id == id);
+        if (album == null)
+        {
+            return false;
+        }
+
+        var artistId = album.ArtistId;
+        var keepArtist =
+            await db.Albums.AnyAsync(a => a.ArtistId == artistId && a.Id != id)
+            || await db.Musics.AnyAsync(m =>
+                m.AlbumId != id && m.FeaturingArtists.Any(a => a.Id == artistId));
+
+        // Musics, Fingerprints, and MusicFeaturingArtists for this album: FK CASCADE on delete.
+        Set.Remove(album);
+
+        if (!keepArtist)
+        {
+            var artist = await db.Artists.FindAsync(artistId);
+            if (artist != null)
+            {
+                db.Artists.Remove(artist);
+            }
+        }
+
+        await Context.SaveChangesAsync();
+        return true;
+    }
+
+    private static async Task<ArtistEntity> GetOrCreateArtistAsync(AppDB db, string mainArtistName)
+    {
+        var name = mainArtistName.Trim();
+        var existing = await db.Artists.FirstOrDefaultAsync(a => a.Name == name);
+        if (existing != null)
+        {
+            return existing;
+        }
+
+        var artist = new ArtistEntity { Name = name };
+        await db.Artists.AddAsync(artist);
+        return artist;
+    }
 }
