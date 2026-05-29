@@ -15,12 +15,14 @@ public class AuthService : IAuthService<RegisterDto, LoginDto>
 {
     private readonly SignInManager<IdentityUser> _signInManager;
     private readonly RoleManager<IdentityRole> _roleManager;
+    private readonly IUserRepository _userRepository;
     private readonly IConfiguration _configuration;
 
-    public AuthService(SignInManager<IdentityUser> signInManager, RoleManager<IdentityRole> roleManager, IConfiguration configuration)
+    public AuthService(SignInManager<IdentityUser> signInManager, RoleManager<IdentityRole> roleManager, IUserRepository userRepository, IConfiguration configuration)
     {
         _signInManager = signInManager;
         _roleManager = roleManager;
+        _userRepository = userRepository;
         _configuration = configuration;
     }
 
@@ -41,15 +43,14 @@ public class AuthService : IAuthService<RegisterDto, LoginDto>
         }
 
         var user = new IdentityUser { UserName = model.Username, Email = model.Email };
-        var result = await _signInManager.UserManager.CreateAsync(user, model.Password);
+        var result = await _userRepository.CreateUserAsync(user, model.Password);
 
         if (!result.Succeeded)
         {
             return result;
         }
 
-        var roleResult = await _signInManager.UserManager.AddToRoleAsync(user, Role.User.ToString());
-
+        var roleResult = await _userRepository.AddUserToRoleAsync(user, Role.User.ToString());
         if (!roleResult.Succeeded)
         {
             return roleResult;
@@ -65,13 +66,13 @@ public class AuthService : IAuthService<RegisterDto, LoginDto>
 
     public async Task<IdentityResult> PromoteToAdminAsync(string username)
     {
-        var user = await _signInManager.UserManager.FindByNameAsync(username);
+        var user = await _userRepository.GetUserByUsernameAsync(username);
         if (user == null)
         {
             return IdentityResult.Failed(new IdentityError { Description = "User not found." });
         }
 
-        return await _signInManager.UserManager.AddToRoleAsync(user, Role.Admin.ToString());
+        return await _userRepository.AddUserToRoleAsync(user, Role.Admin.ToString());
     }
 
     private async Task<List<Claim>> BuildClaimsAsync(IdentityUser user)
@@ -82,7 +83,7 @@ public class AuthService : IAuthService<RegisterDto, LoginDto>
             new(ClaimTypes.NameIdentifier, user.Id)
         };
 
-        var roles = await _signInManager.UserManager.GetRolesAsync(user);
+        var roles = await _userRepository.GetUserRolesAsync(user);
         claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
 
         return claims;
@@ -102,11 +103,11 @@ public class AuthService : IAuthService<RegisterDto, LoginDto>
 
     private async Task<string?> LoginBase(LoginDto model, Func<IdentityUser, Task<bool>>? extraCheck = null)
     {
-        var user = await _signInManager.UserManager.FindByNameAsync(model.Username);
+        var user = await _userRepository.GetUserByUsernameAsync(model.Username);
         if (user == null) { return null; }
 
-        var result = await _signInManager.CheckPasswordSignInAsync(user, model.Password, lockoutOnFailure: true);
-        if (!result.Succeeded) { return null; }
+        var result = await _userRepository.CheckPasswordSignInAsync(user, model.Password, false);
+        if (result != SignInResult.Success) { return null; }
 
         if (extraCheck != null && !await extraCheck(user)) { return null; }
 

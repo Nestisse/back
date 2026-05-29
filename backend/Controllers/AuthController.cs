@@ -46,17 +46,4 @@ public class AuthController : ControllerBase
             ? Ok(new { token })
             : Unauthorized(new { message = "Invalid credentials." });
     }
-
-    [Authorize(Policy = "AdminOnly")]
-    [HttpPost("admin/promote/{username}")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> PromoteToAdmin(string username)
-    {
-        var result = await _authService.PromoteToAdminAsync(username);
-        return result.Succeeded
-            ? Ok(new { message = $"{username} is now an Admin." })
-            : BadRequest(result.Errors);
-    }
 }
