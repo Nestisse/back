@@ -36,15 +36,95 @@ public class AlbumRepository : GenericRepository<AlbumEntity>, IAlbumRepository<
         return entity.Entity;
     }
 
-    public async Task<List<AlbumEntity>> ListForCatalogAsync()
+    public async Task<PagedResult<AlbumEntity>> ListForCatalogPageAsync(AlbumCatalogQuery query)
     {
-        return await Set
+        ArgumentNullException.ThrowIfNull(query);
+
+        IQueryable<AlbumEntity> baseQuery = Set
             .AsNoTracking()
             .Include(a => a.Artist)
-            .Include(a => a.Musics)
-            .OrderBy(a => a.Artist!.Name)
-            .ThenBy(a => a.Title)
+            .Include(a => a.Musics);
+
+        baseQuery = ApplySearch(baseQuery, query.Search);
+        baseQuery = ApplySort(baseQuery, query.SortBy, query.SortDir);
+
+        var totalCount = await baseQuery.CountAsync();
+        var page = query.Page;
+        var pageSize = query.PageSize;
+
+        if (totalCount > 0)
+        {
+            var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+            if (page > totalPages)
+            {
+                page = totalPages;
+            }
+        }
+
+        var items = await baseQuery
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync();
+
+        return new PagedResult<AlbumEntity>
+        {
+            Items = items,
+            TotalCount = totalCount,
+            Page = page,
+            PageSize = pageSize,
+        };
+    }
+
+    private static IQueryable<AlbumEntity> ApplySearch(
+        IQueryable<AlbumEntity> query,
+        string search)
+    {
+        var term = search.Trim();
+        if (term.Length == 0)
+        {
+            return query;
+        }
+
+        var pattern = $"%{term}%";
+        return query.Where(a =>
+            EF.Functions.ILike(a.Title, pattern) ||
+            (a.Artist != null && EF.Functions.ILike(a.Artist.Name, pattern)));
+    }
+
+    private static IQueryable<AlbumEntity> ApplySort(
+        IQueryable<AlbumEntity> query,
+        string sortBy,
+        string sortDir)
+    {
+        var descending = sortDir == "desc";
+
+        return sortBy switch
+        {
+            "artist" => descending
+                ? query
+                    .OrderByDescending(a => a.Artist!.Name)
+                    .ThenByDescending(a => a.Title)
+                : query
+                    .OrderBy(a => a.Artist!.Name)
+                    .ThenBy(a => a.Title),
+            "tracks" => descending
+                ? query
+                    .OrderByDescending(a => a.Musics.Count)
+                    .ThenByDescending(a => a.Title)
+                : query
+                    .OrderBy(a => a.Musics.Count)
+                    .ThenBy(a => a.Title),
+            "year" => descending
+                ? query
+                    .OrderByDescending(a => a.ReleaseYear)
+                    .ThenByDescending(a => a.Title)
+                : query
+                    .OrderBy(a => a.ReleaseYear)
+                    .ThenBy(a => a.Title),
+            _ => descending
+                ? query.OrderByDescending(a => a.Title)
+                : query.OrderBy(a => a.Title),
+        };
     }
 
     public async Task<AlbumEntity?> UpdateAsync(AlbumEntity album)

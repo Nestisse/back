@@ -17,10 +17,17 @@ public class AlbumService : IAlbumRepository<AlbumEntity, AlbumWithMusicsDto>
         _mapper = mapper;
     }
 
-    public async Task<List<AlbumListItemDto>> ListAsync()
+    public async Task<AlbumListPageDto> ListPageAsync(AlbumCatalogQuery query)
     {
-        var albums = await _albumRepository.ListForCatalogAsync();
-        return albums.Select(MapToListItem).ToList();
+        var page = await _albumRepository.ListForCatalogPageAsync(query);
+        return new AlbumListPageDto
+        {
+            Items = page.Items.Select(MapToListItem).ToList(),
+            TotalCount = page.TotalCount,
+            Page = page.Page,
+            PageSize = page.PageSize,
+            TotalPages = page.TotalPages,
+        };
     }
 
     public async Task<AlbumWithMusicsDto?> GetById(int id)

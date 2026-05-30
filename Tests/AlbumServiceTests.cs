@@ -37,7 +37,7 @@ public class AlbumServiceTests
     }
 
     [Fact]
-    public async Task ListAsync_ReturnsAlbumsWithMusicCount()
+    public async Task ListPageAsync_ReturnsAlbumsWithMusicCount()
     {
         var artist = new ArtistEntity { Id = 1, Name = "Nova" };
         var albums = new List<AlbumEntity>
@@ -55,15 +55,24 @@ public class AlbumServiceTests
         };
 
         var albumRepo = new Mock<IAlbumRepository<AlbumEntity>>();
-        albumRepo.Setup(r => r.ListForCatalogAsync()).ReturnsAsync(albums);
+        albumRepo
+            .Setup(r => r.ListForCatalogPageAsync(It.IsAny<AlbumCatalogQuery>()))
+            .ReturnsAsync(new PagedResult<AlbumEntity>
+            {
+                Items = albums,
+                TotalCount = 1,
+                Page = 1,
+                PageSize = 24,
+            });
 
         var sut = new AlbumService(albumRepo.Object, CreateMapper());
 
-        var list = await sut.ListAsync();
+        var page = await sut.ListPageAsync(new AlbumCatalogQuery());
 
-        list.Should().HaveCount(1);
-        list[0].MusicCount.Should().Be(1);
-        list[0].Artist.Name.Should().Be("Nova");
+        page.Items.Should().HaveCount(1);
+        page.Items[0].MusicCount.Should().Be(1);
+        page.Items[0].Artist.Name.Should().Be("Nova");
+        page.TotalCount.Should().Be(1);
     }
 
     [Fact]

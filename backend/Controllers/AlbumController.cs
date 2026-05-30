@@ -33,9 +33,15 @@ public class AlbumController : ControllerBase
     [Authorize(Policy = "AdminOnly")]
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<ActionResult<List<AlbumListItemDto>>> ListAlbums()
+    public async Task<ActionResult<AlbumListPageDto>> ListAlbums(
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
+        [FromQuery] string? q,
+        [FromQuery] string? sortBy,
+        [FromQuery] string? sortDir)
     {
-        return Ok(await _albumService.ListAsync());
+        var query = AlbumCatalogQuery.FromRequest(page, pageSize, q, sortBy, sortDir);
+        return Ok(await _albumService.ListPageAsync(query));
     }
 
     [Authorize(Policy = "AdminOnly")]

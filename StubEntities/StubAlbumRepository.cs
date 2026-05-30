@@ -44,13 +44,81 @@ public class StubAlbumRepository : IAlbumRepository<AlbumEntity>
         return Task.FromResult<AlbumEntity?>(album);
     }
 
-    public Task<List<AlbumEntity>> ListForCatalogAsync()
+    public Task<PagedResult<AlbumEntity>> ListForCatalogPageAsync(AlbumCatalogQuery query)
     {
-        var list = _albums
-            .OrderBy(a => a.Artist?.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(a => a.Title, StringComparer.OrdinalIgnoreCase)
+        ArgumentNullException.ThrowIfNull(query);
+
+        IEnumerable<AlbumEntity> filtered = _albums;
+        var term = query.Search.Trim();
+        if (term.Length > 0)
+        {
+            filtered = filtered.Where(a =>
+                a.Title.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                (a.Artist?.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false));
+        }
+
+        var list = ApplySort(filtered, query.SortBy, query.SortDir).ToList();
+        var totalCount = list.Count;
+        var page = query.Page;
+        var pageSize = query.PageSize;
+
+        if (totalCount > 0)
+        {
+            var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+            if (page > totalPages)
+            {
+                page = totalPages;
+            }
+        }
+
+        var items = list
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToList();
-        return Task.FromResult(list);
+
+        return Task.FromResult(new PagedResult<AlbumEntity>
+        {
+            Items = items,
+            TotalCount = totalCount,
+            Page = page,
+            PageSize = pageSize,
+        });
+    }
+
+    private static IEnumerable<AlbumEntity> ApplySort(
+        IEnumerable<AlbumEntity> albums,
+        string sortBy,
+        string sortDir)
+    {
+        var descending = sortDir == "desc";
+
+        return sortBy switch
+        {
+            "artist" => descending
+                ? albums
+                    .OrderByDescending(a => a.Artist?.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+                    .ThenByDescending(a => a.Title, StringComparer.OrdinalIgnoreCase)
+                : albums
+                    .OrderBy(a => a.Artist?.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(a => a.Title, StringComparer.OrdinalIgnoreCase),
+            "tracks" => descending
+                ? albums
+                    .OrderByDescending(a => a.Musics?.Count ?? 0)
+                    .ThenByDescending(a => a.Title, StringComparer.OrdinalIgnoreCase)
+                : albums
+                    .OrderBy(a => a.Musics?.Count ?? 0)
+                    .ThenBy(a => a.Title, StringComparer.OrdinalIgnoreCase),
+            "year" => descending
+                ? albums
+                    .OrderByDescending(a => a.ReleaseYear)
+                    .ThenByDescending(a => a.Title, StringComparer.OrdinalIgnoreCase)
+                : albums
+                    .OrderBy(a => a.ReleaseYear)
+                    .ThenBy(a => a.Title, StringComparer.OrdinalIgnoreCase),
+            _ => descending
+                ? albums.OrderByDescending(a => a.Title, StringComparer.OrdinalIgnoreCase)
+                : albums.OrderBy(a => a.Title, StringComparer.OrdinalIgnoreCase),
+        };
     }
 
     public Task<AlbumEntity?> UpdateAsync(AlbumEntity album)
