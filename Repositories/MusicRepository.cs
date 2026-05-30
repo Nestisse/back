@@ -71,8 +71,6 @@ public class MusicRepository : GenericRepository<MusicEntity>, IMusicPersistence
                 create.CoverImageUrl,
                 create.ReleaseYear);
 
-            await Context.SaveChangesAsync();
-
             var existing = await Set.FirstOrDefaultAsync(m =>
                 m.Title == title && m.AlbumId == album.Id);
             if (existing != null)
@@ -119,7 +117,16 @@ public class MusicRepository : GenericRepository<MusicEntity>, IMusicPersistence
             }
 
             await db.Fingerprints.AddRangeAsync(fingerprintEntities);
-            await Context.SaveChangesAsync();
+
+            try
+            {
+                await Context.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex) when (DbUniqueViolation.Is(ex))
+            {
+                throw new InvalidOperationException(
+                    $"\"{title}\" already exists on album \"{album.Title}\".");
+            }
 
             return await GetById(music.Id);
         });
@@ -136,7 +143,17 @@ public class MusicRepository : GenericRepository<MusicEntity>, IMusicPersistence
 
         var artist = new ArtistEntity { Name = name };
         await db.Artists.AddAsync(artist);
-        return artist;
+
+        try
+        {
+            await db.SaveChangesAsync();
+            return artist;
+        }
+        catch (DbUpdateException ex) when (DbUniqueViolation.Is(ex))
+        {
+            db.Entry(artist).State = EntityState.Detached;
+            return await db.Artists.FirstAsync(a => a.Name == name);
+        }
     }
 
     private static async Task<AlbumEntity> GetOrCreateAlbumAsync(
@@ -164,7 +181,18 @@ public class MusicRepository : GenericRepository<MusicEntity>, IMusicPersistence
         };
 
         await db.Albums.AddAsync(album);
-        return album;
+
+        try
+        {
+            await db.SaveChangesAsync();
+            return album;
+        }
+        catch (DbUpdateException ex) when (DbUniqueViolation.Is(ex))
+        {
+            db.Entry(album).State = EntityState.Detached;
+            return await db.Albums.FirstAsync(a =>
+                a.Title == trimmedTitle && a.ArtistId == mainArtist.Id);
+        }
     }
 
     private static int NormalizeYear(int? year)

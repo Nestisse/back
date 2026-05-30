@@ -44,6 +44,18 @@ public class MusicRepositoryCreateCatalogTests : IDisposable
                 .WithMany()
                 .HasForeignKey(f => f.MusicId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            builder.Entity<ArtistEntity>()
+                .HasIndex(a => a.Name)
+                .IsUnique();
+
+            builder.Entity<AlbumEntity>()
+                .HasIndex(a => new { a.ArtistId, a.Title })
+                .IsUnique();
+
+            builder.Entity<MusicEntity>()
+                .HasIndex(m => new { m.AlbumId, m.Title })
+                .IsUnique();
         }
     }
 
@@ -106,6 +118,35 @@ public class MusicRepositoryCreateCatalogTests : IDisposable
 
         await act.Should().ThrowAsync<InvalidOperationException>();
         (await _db.Fingerprints.CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task CreateCatalogAsync_ReusesSameAlbumAndArtist_WhenCalledTwice()
+    {
+        var first = await _repository.CreateCatalogAsync(new MusicCatalogCreate
+        {
+            Title = "Track One",
+            Duration = 180,
+            AlbumTitle = "Raw",
+            MainArtistName = "Laylow",
+            Fingerprints = [new FingerprintCreateData { Token = 10, AnchorTime = 0 }],
+        });
+
+        var second = await _repository.CreateCatalogAsync(new MusicCatalogCreate
+        {
+            Title = "Track Two",
+            Duration = 200,
+            AlbumTitle = "Raw",
+            MainArtistName = "Laylow",
+            Fingerprints = [new FingerprintCreateData { Token = 20, AnchorTime = 0 }],
+        });
+
+        first.Should().NotBeNull();
+        second.Should().NotBeNull();
+        second!.AlbumId.Should().Be(first!.AlbumId);
+        (await _db.Artists.CountAsync(a => a.Name == "Laylow")).Should().Be(1);
+        (await _db.Albums.CountAsync(a => a.Title == "Raw")).Should().Be(1);
+        (await _db.Musics.CountAsync(m => m.AlbumId == first.AlbumId)).Should().Be(2);
     }
 
     public void Dispose()

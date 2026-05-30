@@ -63,7 +63,8 @@ namespace Entities.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ArtistId");
+                    b.HasIndex("ArtistId", "Title")
+                        .IsUnique();
 
                     b.ToTable("Albums");
                 });
@@ -82,6 +83,9 @@ namespace Entities.Migrations
                         .HasColumnType("character varying(120)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
 
                     b.ToTable("Artists");
                 });
@@ -125,7 +129,8 @@ namespace Entities.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AlbumId");
+                    b.HasIndex("AlbumId", "Title")
+                        .IsUnique();
 
                     b.ToTable("Musics");
                 });

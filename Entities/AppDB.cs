@@ -21,5 +21,17 @@ public class AppDB : IdentityDbContext<IdentityUser, IdentityRole, string>
             .HasMany(m => m.FeaturingArtists)
             .WithMany(a => a.FeaturedOnMusics)
             .UsingEntity(j => j.ToTable("MusicFeaturingArtists"));
+
+        builder.Entity<ArtistEntity>()
+            .HasIndex(a => a.Name)
+            .IsUnique();
+
+        builder.Entity<AlbumEntity>()
+            .HasIndex(a => new { a.ArtistId, a.Title })
+            .IsUnique();
+
+        builder.Entity<MusicEntity>()
+            .HasIndex(m => new { m.AlbumId, m.Title })
+            .IsUnique();
     }
 }
