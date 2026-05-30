@@ -91,6 +91,10 @@ default:
   script:
     - |
       set -e
+      if [ -z "${WEBHOOK_SECRET:-}" ]; then
+        echo "ERROR: définir WEBHOOK_SECRET dans CI/CD Variables (identique au token du hook VPS)."
+        exit 1
+      fi
       echo "=== Déploiement production (VPS) ==="
       deploy_log="$(mktemp)"
       trap 'rm -f "$deploy_log"' EXIT
@@ -107,8 +111,16 @@ default:
       echo "HTTP ${http_code}"
       echo "=== Logs deploy.sh (VPS) ==="
       cat "$deploy_log"
+      if grep -q "Hook rules were not satisfied" "$deploy_log"; then
+        echo "ERROR: webhook a refusé la requête (WEBHOOK_SECRET incorrect sur ce projet GitLab)."
+        exit 1
+      fi
       if [ "$http_code" != "200" ]; then
-        echo "Échec du déploiement (HTTP ${http_code})."
+        echo "ERROR: déploiement échoué (HTTP ${http_code})."
+        exit 1
+      fi
+      if ! grep -q "OK: déploiement terminé" "$deploy_log"; then
+        echo "ERROR: deploy.sh n'a pas signalé de succès."
         exit 1
       fi
       echo "=== Déploiement terminé avec succès ==="
