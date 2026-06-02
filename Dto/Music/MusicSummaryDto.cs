@@ -7,4 +7,6 @@ public class MusicSummaryDto
     public required string Title { get; set; }
 
     public int Duration { get; set; }
+
+    public List<ArtistDto> FeaturingArtists { get; set; } = new();
 }

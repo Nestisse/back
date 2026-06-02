@@ -38,18 +38,23 @@ public class MusicCreationService
             ? request.Title.Trim()
             : request.Album.Title.Trim();
 
+        var explicitFeaturing = request.FeaturingArtists
+            .Select(f => f.Name)
+            .Where(n => !string.IsNullOrWhiteSpace(n));
+
+        var (mainArtistName, featuringArtistNames) = ArtistCreditsParser.Normalize(
+            request.Album.MainArtist.Name,
+            explicitFeaturing);
+
         return new MusicCatalogCreate
         {
             Title = request.Title,
             Duration = request.Duration,
             AlbumTitle = albumTitle,
-            MainArtistName = request.Album.MainArtist.Name,
+            MainArtistName = mainArtistName,
             CoverImageUrl = request.Album.CoverImageUrl ?? string.Empty,
             ReleaseYear = request.Album.ReleaseYear,
-            FeaturingArtistNames = request.FeaturingArtists
-                .Select(f => f.Name)
-                .Where(n => !string.IsNullOrWhiteSpace(n))
-                .ToList(),
+            FeaturingArtistNames = featuringArtistNames.ToList(),
             Fingerprints = request.Fingerprints
                 .Select(f => new FingerprintCreateData
                 {

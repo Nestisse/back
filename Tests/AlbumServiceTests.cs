@@ -31,6 +31,9 @@ public class AlbumServiceTests
                     Id = m.Id,
                     Title = m.Title,
                     Duration = m.Duration,
+                    FeaturingArtists = m.FeaturingArtists
+                        .Select(a => new ArtistDto { Id = a.Id, Name = a.Name })
+                        .ToList(),
                 }).ToList(),
             });
         return mapper.Object;

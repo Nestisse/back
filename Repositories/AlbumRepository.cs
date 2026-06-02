@@ -17,6 +17,7 @@ public class AlbumRepository : GenericRepository<AlbumEntity>, IAlbumRepository<
     {
         return await Set
             .Include(a => a.Musics)
+            .ThenInclude(m => m.FeaturingArtists)
             .Include(a => a.Artist)
             .FirstOrDefaultAsync(a => a.Id == id);
     }

@@ -63,7 +63,11 @@ public class MusicRepository : GenericRepository<MusicEntity>, IMusicPersistence
                 ? title
                 : create.AlbumTitle.Trim();
 
-            var mainArtist = await GetOrCreateArtistAsync(db, create.MainArtistName);
+            var (mainArtistName, featuringNames) = ArtistCreditsParser.Normalize(
+                create.MainArtistName,
+                create.FeaturingArtistNames);
+
+            var mainArtist = await GetOrCreateArtistAsync(db, mainArtistName);
             var album = await GetOrCreateAlbumAsync(
                 db,
                 albumTitle,
@@ -80,7 +84,7 @@ public class MusicRepository : GenericRepository<MusicEntity>, IMusicPersistence
             }
 
             var featuring = new List<ArtistEntity>();
-            foreach (var name in create.FeaturingArtistNames)
+            foreach (var name in featuringNames)
             {
                 if (string.IsNullOrWhiteSpace(name))
                 {
