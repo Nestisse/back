@@ -85,6 +85,11 @@ public class StubAlbumRepository : IAlbumRepository<AlbumEntity>
         });
     }
 
+    public Task<int> CountMusicsAsync()
+    {
+        return Task.FromResult(StubCatalog.Instance.Musics.Count);
+    }
+
     private static IEnumerable<AlbumEntity> ApplySort(
         IEnumerable<AlbumEntity> albums,
         string sortBy,

@@ -6,6 +6,8 @@ public class AlbumListPageDto
 
     public int TotalCount { get; init; }
 
+    public int MusicTotalCount { get; init; }
+
     public int Page { get; init; }
 
     public int PageSize { get; init; }

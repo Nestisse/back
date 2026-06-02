@@ -20,10 +20,12 @@ public class AlbumService : IAlbumRepository<AlbumEntity, AlbumWithMusicsDto>
     public async Task<AlbumListPageDto> ListPageAsync(AlbumCatalogQuery query)
     {
         var page = await _albumRepository.ListForCatalogPageAsync(query);
+        var musicTotalCount = await _albumRepository.CountMusicsAsync();
         return new AlbumListPageDto
         {
             Items = page.Items.Select(MapToListItem).ToList(),
             TotalCount = page.TotalCount,
+            MusicTotalCount = musicTotalCount,
             Page = page.Page,
             PageSize = page.PageSize,
             TotalPages = page.TotalPages,

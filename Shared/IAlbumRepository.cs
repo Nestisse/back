@@ -12,6 +12,8 @@ public interface IAlbumRepository<T> : IAlbumRepository<T, T> where T : class
 {
     Task<PagedResult<T>> ListForCatalogPageAsync(AlbumCatalogQuery query);
 
+    Task<int> CountMusicsAsync();
+
     Task<T?> UpdateAsync(T album);
 
     /// <summary>

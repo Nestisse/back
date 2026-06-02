@@ -78,6 +78,12 @@ public class AlbumRepository : GenericRepository<AlbumEntity>, IAlbumRepository<
         };
     }
 
+    public Task<int> CountMusicsAsync()
+    {
+        var db = (AppDB)Context;
+        return db.Musics.CountAsync();
+    }
+
     private static IQueryable<AlbumEntity> ApplySearch(
         IQueryable<AlbumEntity> query,
         string search)
