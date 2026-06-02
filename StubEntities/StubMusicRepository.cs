@@ -59,7 +59,8 @@ public class StubMusicRepository : IMusicPersistenceRepository<MusicEntity>
             ? title
             : create.AlbumTitle.Trim();
 
-        var mainArtist = GetOrCreateArtist(catalog, create.MainArtistName);
+        var mainArtistName = create.MainArtistName.Trim();
+        var mainArtist = GetOrCreateArtist(catalog, mainArtistName);
         var album = GetOrCreateAlbum(catalog, albumTitle, mainArtist, create.CoverImageUrl, create.ReleaseYear);
 
         if (_musics.Any(m => m.Title == title && m.AlbumId == album.Id))
@@ -68,8 +69,10 @@ public class StubMusicRepository : IMusicPersistenceRepository<MusicEntity>
                 $"\"{title}\" already exists on album \"{album.Title}\".");
         }
 
-        var featuring = create.FeaturingArtistNames
-            .Where(n => !string.IsNullOrWhiteSpace(n))
+        var featuringNames = FeaturingArtistNames.Normalize(
+            mainArtistName,
+            create.FeaturingArtistNames);
+        var featuring = featuringNames
             .Select(n => GetOrCreateArtist(catalog, n))
             .ToList();
 
@@ -91,9 +94,16 @@ public class StubMusicRepository : IMusicPersistenceRepository<MusicEntity>
     private static ArtistEntity GetOrCreateArtist(StubCatalog catalog, string artistName)
     {
         var name = artistName.Trim();
-        var existing = catalog.Artists.FirstOrDefault(a => a.Name == name);
+        var key = ArtistCanonical.LookupKey(name);
+        var existing = catalog.Artists.FirstOrDefault(a => ArtistCanonical.LookupKey(a.Name) == key);
         if (existing != null)
         {
+            var canonical = ArtistCanonical.PickCanonicalName(existing.Name, name);
+            if (canonical != existing.Name)
+            {
+                existing.Name = canonical;
+            }
+
             return existing;
         }
 

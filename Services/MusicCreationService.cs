@@ -38,13 +38,12 @@ public class MusicCreationService
             ? request.Title.Trim()
             : request.Album.Title.Trim();
 
-        var explicitFeaturing = request.FeaturingArtists
-            .Select(f => f.Name)
-            .Where(n => !string.IsNullOrWhiteSpace(n));
-
-        var (mainArtistName, featuringArtistNames) = ArtistCreditsParser.Normalize(
-            request.Album.MainArtist.Name,
-            explicitFeaturing);
+        var mainArtistName = request.Album.MainArtist.Name.Trim();
+        var featuringArtistNames = FeaturingArtistNames.Normalize(
+            mainArtistName,
+            request.FeaturingArtists
+                .Select(f => f.Name)
+                .Where(n => !string.IsNullOrWhiteSpace(n)));
 
         return new MusicCatalogCreate
         {

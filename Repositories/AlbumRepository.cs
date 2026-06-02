@@ -178,7 +178,9 @@ public class AlbumRepository : GenericRepository<AlbumEntity>, IAlbumRepository<
             }
 
             var trimmedTitle = title.Trim();
-            var artist = await GetOrCreateArtistAsync(db, mainArtistName);
+            var (parsedMainArtist, _) = CompositeMainArtist.Parse(mainArtistName);
+            var artistCache = new ArtistLookupCache();
+            var artist = await artistCache.GetOrCreateAsync(db, parsedMainArtist);
 
             var conflict = await Set.FirstOrDefaultAsync(a =>
                 a.Title == trimmedTitle && a.ArtistId == artist.Id);
@@ -266,18 +268,4 @@ public class AlbumRepository : GenericRepository<AlbumEntity>, IAlbumRepository<
         return true;
     }
 
-    private static async Task<ArtistEntity> GetOrCreateArtistAsync(AppDB db, string mainArtistName)
-    {
-        var name = mainArtistName.Trim();
-        var key = name.ToLower();
-        var existing = await db.Artists.FirstOrDefaultAsync(a => a.Name.ToLower() == key);
-        if (existing != null)
-        {
-            return existing;
-        }
-
-        var artist = new ArtistEntity { Name = name };
-        await db.Artists.AddAsync(artist);
-        return artist;
-    }
 }

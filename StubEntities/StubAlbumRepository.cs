@@ -247,9 +247,16 @@ public class StubAlbumRepository : IAlbumRepository<AlbumEntity>
     {
         var name = mainArtistName.Trim();
         var catalog = StubCatalog.Instance;
-        var existing = catalog.Artists.FirstOrDefault(a => a.Name == name);
+        var key = ArtistCanonical.LookupKey(name);
+        var existing = catalog.Artists.FirstOrDefault(a => ArtistCanonical.LookupKey(a.Name) == key);
         if (existing != null)
         {
+            var canonical = ArtistCanonical.PickCanonicalName(existing.Name, name);
+            if (canonical != existing.Name)
+            {
+                existing.Name = canonical;
+            }
+
             return existing;
         }
 

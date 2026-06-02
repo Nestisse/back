@@ -102,7 +102,7 @@ Le générateur produit l’ensemble des fichiers attendus :
 
 - `Artists/artists.csv`
 - `Albums/albums.csv`
-- `Musics/musics.csv`
+- `Musics/musics.csv` (colonne `FeaturingArtistIds` : Deezer `contributors` + repli titre `feat.`/`ft.`/`featuring`)
 - `Fingerprints/<MusicId>.csv`
 
 Contrat audio de référence: **WAV PCM mono 16-bit en 44.1 kHz**.

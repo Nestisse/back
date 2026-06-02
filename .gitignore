@@ -373,5 +373,8 @@ cython_debug/
 # PyCharm
 #.idea/
 
+# Fingerprint stub generator temp WAV symlinks (must not live in repo)
+StubEntities/Data/Fingerprints/.tmp_inputs/
+
 
 

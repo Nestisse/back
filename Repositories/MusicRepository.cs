@@ -63,11 +63,13 @@ public class MusicRepository : GenericRepository<MusicEntity>, IMusicPersistence
                 ? title
                 : create.AlbumTitle.Trim();
 
-            var (mainArtistName, featuringNames) = ArtistCreditsParser.Normalize(
-                create.MainArtistName,
+            var mainArtistName = create.MainArtistName.Trim();
+            var featuringNames = FeaturingArtistNames.Normalize(
+                mainArtistName,
                 create.FeaturingArtistNames);
 
-            var mainArtist = await GetOrCreateArtistAsync(db, mainArtistName);
+            var artistCache = new ArtistLookupCache();
+            var mainArtist = await artistCache.GetOrCreateAsync(db, mainArtistName);
             var album = await GetOrCreateAlbumAsync(
                 db,
                 albumTitle,
@@ -91,7 +93,7 @@ public class MusicRepository : GenericRepository<MusicEntity>, IMusicPersistence
                     continue;
                 }
 
-                featuring.Add(await GetOrCreateArtistAsync(db, name));
+                featuring.Add(await artistCache.GetOrCreateAsync(db, name));
             }
 
             var music = new MusicEntity
@@ -134,31 +136,6 @@ public class MusicRepository : GenericRepository<MusicEntity>, IMusicPersistence
 
             return await GetById(music.Id);
         });
-    }
-
-    private static async Task<ArtistEntity> GetOrCreateArtistAsync(AppDB db, string artistName)
-    {
-        var name = artistName.Trim();
-        var key = name.ToLower();
-        var existing = await db.Artists.FirstOrDefaultAsync(a => a.Name.ToLower() == key);
-        if (existing != null)
-        {
-            return existing;
-        }
-
-        var artist = new ArtistEntity { Name = name };
-        await db.Artists.AddAsync(artist);
-
-        try
-        {
-            await db.SaveChangesAsync();
-            return artist;
-        }
-        catch (DbUpdateException ex) when (DbUniqueViolation.Is(ex))
-        {
-            db.Entry(artist).State = EntityState.Detached;
-            return await db.Artists.FirstAsync(a => a.Name.ToLower() == key);
-        }
     }
 
     private static async Task<AlbumEntity> GetOrCreateAlbumAsync(

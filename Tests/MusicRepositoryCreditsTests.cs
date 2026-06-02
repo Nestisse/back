@@ -60,7 +60,7 @@ public class MusicRepositoryCreditsTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateCatalogAsync_SplitsCompositeMainArtistAndStoresFeaturing()
+    public async Task CreateCatalogAsync_KeepsMainArtistLiteralFromRequest()
     {
         var created = await _repository.CreateCatalogAsync(new MusicCatalogCreate
         {
@@ -73,20 +73,8 @@ public class MusicRepositoryCreditsTests : IDisposable
         });
 
         created.Should().NotBeNull();
-        created!.Album!.Artist!.Name.Should().Be("Vald");
-        created.FeaturingArtists.Select(a => a.Name)
-            .Should()
-            .BeEquivalentTo(["Vladimir Cauchemar", "TODIEFOR"]);
-
-        var composite = await _db.Artists.FirstOrDefaultAsync(a => a.Name.Contains(','));
-        composite.Should().BeNull();
-
-        var joinCount = await _db.Database
-            .SqlQueryRaw<int>(
-                """SELECT COUNT(*) AS "Value" FROM "MusicFeaturingArtists" WHERE "FeaturedOnMusicsId" = {0}""",
-                created.Id)
-            .FirstAsync();
-        joinCount.Should().Be(2);
+        created!.Album!.Artist!.Name.Should().Be("Vald, Vladimir Cauchemar, TODIEFOR");
+        created.FeaturingArtists.Should().BeEmpty();
     }
 
     [Fact]
@@ -106,6 +94,55 @@ public class MusicRepositoryCreditsTests : IDisposable
         created!.FeaturingArtists.Select(a => a.Name)
             .Should()
             .BeEquivalentTo(["Vladimir Cauchemar", "TODIEFOR"]);
+    }
+
+    [Fact]
+    public async Task CreateCatalogAsync_DedupesAccentVariantsOnSeparateCreates()
+    {
+        var first = await _repository.CreateCatalogAsync(new MusicCatalogCreate
+        {
+            Title = "Special",
+            Duration = 200,
+            AlbumTitle = "Trinity",
+            MainArtistName = "Laylow",
+            FeaturingArtistNames = ["Foushee"],
+            Fingerprints = [new FingerprintCreateData { Token = 10, AnchorTime = 0 }],
+        });
+
+        var second = await _repository.CreateCatalogAsync(new MusicCatalogCreate
+        {
+            Title = "Other",
+            Duration = 180,
+            AlbumTitle = "Other Album",
+            MainArtistName = "Laylow",
+            FeaturingArtistNames = ["Fousheé"],
+            Fingerprints = [new FingerprintCreateData { Token = 11, AnchorTime = 0 }],
+        });
+
+        first!.FeaturingArtists.Select(a => a.Name).Should().BeEquivalentTo(["Fousheé"]);
+        second!.FeaturingArtists.Select(a => a.Name).Should().BeEquivalentTo(["Fousheé"]);
+
+        var artistCount = await _db.Artists.CountAsync(a =>
+            a.Name == "Fousheé" || a.Name == "Foushee");
+        artistCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task CreateCatalogAsync_DedupesMainFromFeaturingList()
+    {
+        var created = await _repository.CreateCatalogAsync(new MusicCatalogCreate
+        {
+            Title = "Dedupe",
+            Duration = 60,
+            AlbumTitle = "Album",
+            MainArtistName = "Vald",
+            FeaturingArtistNames = ["Vald", "Echelon", "Echelon"],
+            Fingerprints = [new FingerprintCreateData { Token = 3, AnchorTime = 0 }],
+        });
+
+        created!.FeaturingArtists.Select(a => a.Name)
+            .Should()
+            .BeEquivalentTo(["Echelon"]);
     }
 
     public void Dispose()
