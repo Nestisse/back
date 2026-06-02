@@ -35,6 +35,17 @@ public class ArtistCreditsParserTests
     }
 
     [Fact]
+    public void Normalize_SplitsCommaSeparatedFeaturingEntry()
+    {
+        var (main, feats) = ArtistCreditsParser.Normalize(
+            "Vald",
+            ["Vladimir Cauchemar, TODIEFOR"]);
+
+        main.Should().Be("Vald");
+        feats.Should().BeEquivalentTo(["Vladimir Cauchemar", "TODIEFOR"]);
+    }
+
+    [Fact]
     public void Normalize_DedupesMainFromFeaturing()
     {
         var (main, feats) = ArtistCreditsParser.Normalize("Vald, Echelon", ["Vald", "Echelon"]);

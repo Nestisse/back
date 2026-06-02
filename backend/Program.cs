@@ -29,7 +29,12 @@ builder.Services.AddAppServices(useStubs);
 
 builder.Services.AddCorsPolicy(builder.Configuration["Cors:AllowedHosts"]?.Split(',') ?? Array.Empty<string>());
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
+        options.JsonSerializerOptions.PropertyNameCaseInsensitive = true;
+    });
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddAuthorization(options =>
     options.AddPolicy("AdminOnly", policy => policy.RequireRole("Admin")));

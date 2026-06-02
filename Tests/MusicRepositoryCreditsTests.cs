@@ -80,6 +80,32 @@ public class MusicRepositoryCreditsTests : IDisposable
 
         var composite = await _db.Artists.FirstOrDefaultAsync(a => a.Name.Contains(','));
         composite.Should().BeNull();
+
+        var joinCount = await _db.Database
+            .SqlQueryRaw<int>(
+                """SELECT COUNT(*) AS "Value" FROM "MusicFeaturingArtists" WHERE "FeaturedOnMusicsId" = {0}""",
+                created.Id)
+            .FirstAsync();
+        joinCount.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task CreateCatalogAsync_PersistsExplicitFeaturingNames()
+    {
+        var created = await _repository.CreateCatalogAsync(new MusicCatalogCreate
+        {
+            Title = "Feat Track",
+            Duration = 90,
+            AlbumTitle = "Test Album",
+            MainArtistName = "Vald",
+            FeaturingArtistNames = ["Vladimir Cauchemar", "TODIEFOR"],
+            Fingerprints = [new FingerprintCreateData { Token = 2, AnchorTime = 1 }],
+        });
+
+        created.Should().NotBeNull();
+        created!.FeaturingArtists.Select(a => a.Name)
+            .Should()
+            .BeEquivalentTo(["Vladimir Cauchemar", "TODIEFOR"]);
     }
 
     public void Dispose()

@@ -62,23 +62,16 @@ public static partial class ArtistCreditsParser
                     continue;
                 }
 
-                var parsed = Parse(name.Trim());
-                var candidates = parsed.FeaturingArtists.Count > 0
-                    ? parsed.FeaturingArtists
-                    : string.IsNullOrWhiteSpace(parsed.MainArtist)
-                        ? Array.Empty<string>()
-                        : [parsed.MainArtist];
-
-                foreach (var candidate in candidates)
+                foreach (var token in SplitTokens(name.Trim()))
                 {
-                    if (string.Equals(candidate, fromMain.MainArtist, StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(token, fromMain.MainArtist, StringComparison.OrdinalIgnoreCase))
                     {
                         continue;
                     }
 
-                    if (seen.Add(candidate))
+                    if (seen.Add(token))
                     {
-                        merged.Add(candidate);
+                        merged.Add(token);
                     }
                 }
             }
