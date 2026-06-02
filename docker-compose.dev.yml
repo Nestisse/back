@@ -65,6 +65,7 @@ services:
       Cors__AllowedHosts: ${CORS_ALLOWED_HOSTS}
       Matching__MinimumScore: ${MATCHING_MINIMUM_SCORE}
       Matching__MinimumWinnerRatio: ${MATCHING_MINIMUM_WINNER_RATIO}
+      Matching__GoldenMinimumScore: ${MATCHING_GOLDEN_MINIMUM_SCORE:-50}
     depends_on:
       postgres:
         condition: service_healthy

@@ -1,6 +1,7 @@
 using Services;
 using Dto.Query;
 using StubEntities;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Tests;
@@ -155,6 +156,49 @@ public class TestMatching
 
         // Assert — scores trop proches : ratio gagnant / second < MinimumWinnerRatio
         Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task FindBestMatch_WithSharedFingerprintsAndCloseScores_WithGoldenOverride_ReturnsBestMatch()
+    {
+        // Arrange: same query as close-scores test, but enable the golden override
+        // so a strong absolute best score wins even when the ratio rule fails.
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Matching:MinimumScore"] = "5",
+                ["Matching:MinimumWinnerRatio"] = "1.5",
+                ["Matching:GoldenMinimumScore"] = "10",
+            })
+            .Build();
+
+        var repository = new StubFingerprintRepository(GetCsvPath());
+        var logger = NullLogger<MatchingService>.Instance;
+        var sut = new MatchingService(repository, logger, config);
+
+        var queryFingerprints = new List<QueryFingerprintDto>
+        {
+            new QueryFingerprintDto { Token = 7101, AnchorTime = 100 },
+            new QueryFingerprintDto { Token = 7102, AnchorTime = 200 },
+            new QueryFingerprintDto { Token = 7103, AnchorTime = 300 },
+            new QueryFingerprintDto { Token = 7104, AnchorTime = 400 },
+            new QueryFingerprintDto { Token = 7105, AnchorTime = 500 },
+            new QueryFingerprintDto { Token = 7106, AnchorTime = 600 },
+            new QueryFingerprintDto { Token = 7107, AnchorTime = 700 },
+            new QueryFingerprintDto { Token = 7108, AnchorTime = 800 },
+            new QueryFingerprintDto { Token = 7109, AnchorTime = 900 },
+            new QueryFingerprintDto { Token = 7110, AnchorTime = 1000 },
+            new QueryFingerprintDto { Token = 7111, AnchorTime = 1100 },
+            new QueryFingerprintDto { Token = 7112, AnchorTime = 1200 }
+        };
+
+        var query = new MatchQueryDto { Fingerprints = queryFingerprints };
+
+        // Act
+        var result = await sut.FindBestMatch(query);
+
+        // Assert: should accept best match even if ratio is not respected
+        Assert.NotNull(result);
     }
 
     [Fact]

@@ -14,10 +14,14 @@ public class MatchingService : IMatcher<MatchQueryDto>
     // the music with most matches must have at least 1.5x more matches than the second best, to be accepted.
     private const double DefaultMinimumWinnerRatio = 1.5;
 
+    // If the best score is at least this value, accept it even if the winner ratio is not satisfied.
+    private const int DefaultGoldenMinimumScore = 50;
+
     private readonly IFingerprintsRepository<FingerprintEntity> _fingerprintsRepository;
     private readonly ILogger<MatchingService> _logger;
     private readonly int _minimumScore;
     private readonly double _minimumWinnerRatio;
+    private readonly int _goldenMinimumScore;
 
     public MatchingService(
         IFingerprintsRepository<FingerprintEntity> fingerprintsRepository,
@@ -29,6 +33,7 @@ public class MatchingService : IMatcher<MatchQueryDto>
         var section = configuration?.GetSection("Matching");
         _minimumScore = section?.GetValue<int?>("MinimumScore") ?? DefaultMinimumScore;
         _minimumWinnerRatio = section?.GetValue<double?>("MinimumWinnerRatio") ?? DefaultMinimumWinnerRatio;
+        _goldenMinimumScore = section?.GetValue<int?>("GoldenMinimumScore") ?? DefaultGoldenMinimumScore;
     }
     public async Task<int?> FindBestMatch(MatchQueryDto query)
     {
@@ -99,6 +104,17 @@ public class MatchingService : IMatcher<MatchQueryDto>
 
         if (ratio < _minimumWinnerRatio)
         {
+            if (bestScore >= _goldenMinimumScore)
+            {
+                _logger.LogInformation(
+                    "Golden match: best score {BestScore} >= {GoldenMinimumScore}; accepting best despite ratio {Ratio:F2} < {MinimumWinnerRatio}.",
+                    bestScore,
+                    _goldenMinimumScore,
+                    ratio,
+                    _minimumWinnerRatio);
+                return bestMusicId;
+            }
+
             _logger.LogWarning("Rejected: ratio {Ratio:F2} < {MinimumWinnerRatio}",
                 ratio, _minimumWinnerRatio);
             return null;
