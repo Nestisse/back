@@ -135,7 +135,8 @@ public class MusicRepository : GenericRepository<MusicEntity>, IMusicPersistence
     private static async Task<ArtistEntity> GetOrCreateArtistAsync(AppDB db, string artistName)
     {
         var name = artistName.Trim();
-        var existing = await db.Artists.FirstOrDefaultAsync(a => a.Name == name);
+        var key = name.ToLower();
+        var existing = await db.Artists.FirstOrDefaultAsync(a => a.Name.ToLower() == key);
         if (existing != null)
         {
             return existing;
@@ -152,7 +153,7 @@ public class MusicRepository : GenericRepository<MusicEntity>, IMusicPersistence
         catch (DbUpdateException ex) when (DbUniqueViolation.Is(ex))
         {
             db.Entry(artist).State = EntityState.Detached;
-            return await db.Artists.FirstAsync(a => a.Name == name);
+            return await db.Artists.FirstAsync(a => a.Name.ToLower() == key);
         }
     }
 
@@ -164,8 +165,9 @@ public class MusicRepository : GenericRepository<MusicEntity>, IMusicPersistence
         int? releaseYear)
     {
         var trimmedTitle = title.Trim();
+        var key = trimmedTitle.ToLower();
         var existing = await db.Albums.FirstOrDefaultAsync(a =>
-            a.Title == trimmedTitle && a.ArtistId == mainArtist.Id);
+            a.ArtistId == mainArtist.Id && a.Title.ToLower() == key);
         if (existing != null)
         {
             return existing;
@@ -191,7 +193,7 @@ public class MusicRepository : GenericRepository<MusicEntity>, IMusicPersistence
         {
             db.Entry(album).State = EntityState.Detached;
             return await db.Albums.FirstAsync(a =>
-                a.Title == trimmedTitle && a.ArtistId == mainArtist.Id);
+                a.ArtistId == mainArtist.Id && a.Title.ToLower() == key);
         }
     }
 

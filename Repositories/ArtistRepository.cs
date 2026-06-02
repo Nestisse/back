@@ -15,7 +15,9 @@ public class ArtistRepository : GenericRepository<ArtistEntity>, IArtistReposito
 
     public async Task<ArtistEntity?> GetByNameAsync(string name)
     {
-        return await Set.FirstOrDefaultAsync(a => a.Name == name);
+        var trimmed = name.Trim();
+        var key = trimmed.ToLower();
+        return await Set.FirstOrDefaultAsync(a => a.Name.ToLower() == key);
     }
 
     public async Task<List<ArtistEntity>> SearchByNameAsync(string query, int limit = 15)

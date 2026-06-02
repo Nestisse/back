@@ -23,10 +23,13 @@ public class AlbumRepository : GenericRepository<AlbumEntity>, IAlbumRepository<
 
     public async Task<AlbumEntity?> GetByTitleAndArtistAsync(string title, int artistId)
     {
+        var trimmed = title.Trim();
+        var key = trimmed.ToLower();
         return await Set
             .Include(a => a.Musics)
             .Include(a => a.Artist)
-            .FirstOrDefaultAsync(a => a.Title == title && a.ArtistId == artistId);
+            .FirstOrDefaultAsync(a =>
+                a.ArtistId == artistId && a.Title.ToLower() == key);
     }
 
     public async Task<AlbumEntity?> Insert(AlbumEntity album)
@@ -259,7 +262,8 @@ public class AlbumRepository : GenericRepository<AlbumEntity>, IAlbumRepository<
     private static async Task<ArtistEntity> GetOrCreateArtistAsync(AppDB db, string mainArtistName)
     {
         var name = mainArtistName.Trim();
-        var existing = await db.Artists.FirstOrDefaultAsync(a => a.Name == name);
+        var key = name.ToLower();
+        var existing = await db.Artists.FirstOrDefaultAsync(a => a.Name.ToLower() == key);
         if (existing != null)
         {
             return existing;

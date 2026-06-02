@@ -17,18 +17,34 @@ public class AppDB : IdentityDbContext<IdentityUser, IdentityRole, string>
     {
         base.OnModelCreating(builder);
 
+        // Ensure case-insensitive uniqueness for catalog naming in Postgres.
+        // Requires a migration to run: CREATE EXTENSION IF NOT EXISTS citext;
+        builder.HasPostgresExtension("citext");
+
         builder.Entity<MusicEntity>()
             .HasMany(m => m.FeaturingArtists)
             .WithMany(a => a.FeaturedOnMusics)
             .UsingEntity(j => j.ToTable("MusicFeaturingArtists"));
 
         builder.Entity<ArtistEntity>()
+            .Property(a => a.Name)
+            .HasColumnType("citext");
+
+        builder.Entity<ArtistEntity>()
             .HasIndex(a => a.Name)
             .IsUnique();
 
         builder.Entity<AlbumEntity>()
+            .Property(a => a.Title)
+            .HasColumnType("citext");
+
+        builder.Entity<AlbumEntity>()
             .HasIndex(a => new { a.ArtistId, a.Title })
             .IsUnique();
+
+        builder.Entity<MusicEntity>()
+            .Property(m => m.Title)
+            .HasColumnType("citext");
 
         builder.Entity<MusicEntity>()
             .HasIndex(m => new { m.AlbumId, m.Title })
