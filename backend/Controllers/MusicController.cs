@@ -115,17 +115,17 @@ public class MusicController : ControllerBase
         }
         catch (ArgumentException ex)
         {
-            _logger.LogWarning(ex, "Invalid music create request");
+            _logger.LogWarning("Invalid music create request: {Message}", ex.Message);
             return BadRequest(new { Error = ex.Message });
         }
         catch (InvalidOperationException ex)
         {
-            _logger.LogWarning(ex, "Music creation rejected");
+            _logger.LogWarning("Music creation rejected: {Message}", ex.Message);
             return Conflict(new { Error = ex.Message });
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" })
         {
-            _logger.LogWarning(ex, "Fingerprint insert conflict");
+            _logger.LogWarning("Music creation conflict (duplicate key)");
             return Conflict(new
             {
                 Error =

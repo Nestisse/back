@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.DataProtection;
 using backend.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddAppLogging();
 builder.Configuration.AddEnvironmentVariables();
 
 builder.WebHost.ConfigureKestrel(options =>
@@ -28,8 +29,6 @@ builder.Services.AddAppServices(useStubs);
 
 builder.Services.AddCorsPolicy(builder.Configuration["Cors:AllowedHosts"]?.Split(',') ?? Array.Empty<string>());
 
-builder.Services.AddEndpointHttpLogging();
-
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddAuthorization(options =>
@@ -55,7 +54,7 @@ if (!useStubs)
 app.UseCors("AllowFrontend");
 app.UseHttpsRedirection();
 
-app.UseHttpLogging();
+app.UseRequestLogging();
 
 if (!useStubs)
 {
