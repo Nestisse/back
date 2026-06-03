@@ -106,6 +106,8 @@ namespace Entities.Migrations
 
                     b.HasIndex("Token");
 
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("Token"), new[] { "MusicId", "AnchorTime" });
+
                     b.ToTable("Fingerprints");
                 });
 

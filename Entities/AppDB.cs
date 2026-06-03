@@ -49,5 +49,9 @@ public class AppDB : IdentityDbContext<IdentityUser, IdentityRole, string>
         builder.Entity<MusicEntity>()
             .HasIndex(m => new { m.AlbumId, m.Title })
             .IsUnique();
+
+        builder.Entity<FingerprintEntity>()
+            .HasIndex(f => f.Token)
+            .IncludeProperties(f => new { f.MusicId, f.AnchorTime });
     }
 }

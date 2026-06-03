@@ -1,0 +1,31 @@
+# Build local des images app (remplace le pull registry).
+# Même stack prod (volumes, env Production, ports) :
+#   docker compose \
+#     -f docker-compose.yml \
+#     -f docker-compose.build.yml \
+#     -f docker-compose.observability.yml \
+#     --env-file .env up -d --build
+services:
+  db-apply-migrations:
+    image: zzazzam/db-apply-migrations:local
+    build:
+      context: .
+      dockerfile: Dockerfile.db-apply
+
+  db-seed-app-data:
+    image: zzazzam/db-seed-app-data:local
+    build:
+      context: .
+      dockerfile: Dockerfile.db-seed
+
+  shazzamaleykum_backend:
+    image: zzazzam/backend:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+  administration:
+    image: zzazzam/administration:local
+    build:
+      context: ../administration
+      dockerfile: Dockerfile

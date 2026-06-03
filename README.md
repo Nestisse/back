@@ -105,6 +105,16 @@ docker compose \
   --env-file .env up -d
 ```
 
+**Production avec build local** (sources sur le serveur, pas de pull registry, utile pour déployer en prod quand harbor est down) `docker-compose.build.yml` :
+
+```bash
+docker compose \
+  -f docker-compose.yml \
+  -f docker-compose.build.yml \
+  -f docker-compose.observability.yml \
+  --env-file .env up -d --build
+```
+
 Les volumes **dev** et **prod** ont des noms différents pour ne pas mélanger les données.
 
 ## Lancer en local (sans Docker)

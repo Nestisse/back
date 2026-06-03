@@ -4,8 +4,6 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Entities;
 
-
-[Index(nameof(Token))]
 [PrimaryKey(nameof(MusicId), nameof(Token), nameof(AnchorTime))]
 public class FingerprintEntity
 {

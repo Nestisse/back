@@ -15,6 +15,8 @@ public class MatchingService : IMatcher<MatchQueryDto>
     private readonly int _minimumScore;
     private readonly double _minimumWinnerRatio;
     private readonly int _goldenMinimumScore;
+    private readonly Dictionary<int, int> _offsetBinCount = new();
+    private readonly Dictionary<int, int> _offsetCount = new();
 
     public MatchingService(
         IFingerprintsRepository<FingerprintEntity> fingerprintsRepository,
@@ -44,8 +46,15 @@ public class MatchingService : IMatcher<MatchQueryDto>
 
         _logger.LogInformation("Start matching - query fingerprints: {FingerprintCount}", query.Fingerprints.Count);
 
-        List<long> queryHashes = query.Fingerprints.Select(f => f.Token).ToList();
-        findPhase.Activity?.SetTag("match.query_fingerprint_count", queryHashes.Count);
+        long[] queryHashes = CollectDistinctTokens(query.Fingerprints);
+        if (queryHashes.Length == 0)
+        {
+            _logger.LogWarning("No distinct query tokens.");
+            _telemetry?.CompleteFind(findPhase, RuleOutcomes.EmptyQuery);
+            return null;
+        }
+
+        findPhase.Activity?.SetTag("match.query_fingerprint_count", queryHashes.Length);
 
         List<FingerprintEntity> dbFingerprints;
         using (var sqlPhase = _telemetry.TrackPhase(MatchPhases.LoadDbFingerprints))
@@ -67,6 +76,21 @@ public class MatchingService : IMatcher<MatchQueryDto>
         return result;
     }
 
+    private static long[] CollectDistinctTokens(List<QueryFingerprintDto> queryFingerprints)
+    {
+        var seen = new HashSet<long>();
+        var hashes = new List<long>(queryFingerprints.Count);
+        foreach (var fp in queryFingerprints)
+        {
+            if (seen.Add(fp.Token))
+            {
+                hashes.Add(fp.Token);
+            }
+        }
+
+        return hashes.ToArray();
+    }
+
     private (int? MusicId, string Outcome) FindBestMatchVoteBased(
         List<FingerprintEntity> dbFingerprints,
         List<QueryFingerprintDto> queryFingerprints)
@@ -74,13 +98,13 @@ public class MatchingService : IMatcher<MatchQueryDto>
         var bestMusicId = (int?)null;
         var bestScore = 0;
         var runnerUpScore = 0;
+        var byMusic = dbFingerprints.ToLookup(fp => fp.MusicId);
 
         using (var scorePhase = _telemetry.TrackPhase(MatchPhases.ScoreCandidates))
         {
-            foreach (var group in dbFingerprints.GroupBy(fp => fp.MusicId))
+            foreach (var group in byMusic)
             {
-                var refFingerprints = group.ToList();
-                var score = ScoreMatchVoteBased(refFingerprints, queryFingerprints);
+                var score = ScoreMatchVoteBased(group, queryFingerprints);
 
                 if (score > bestScore)
                 {
@@ -153,14 +177,14 @@ public class MatchingService : IMatcher<MatchQueryDto>
         return (bestMusicId, RuleOutcomes.Found);
     }
 
-    private static int ScoreMatchVoteBased(List<FingerprintEntity> reference, List<QueryFingerprintDto> query)
+    private int ScoreMatchVoteBased(IEnumerable<FingerprintEntity> reference, List<QueryFingerprintDto> query)
     {
-        if (reference.Count == 0 || query.Count == 0)
+        var referenceList = reference as IList<FingerprintEntity> ?? reference.ToList();
+        if (referenceList.Count == 0 || query.Count == 0)
             return 0;
 
-        // Build inverted index: token -> anchor times in reference.
-        var index = new Dictionary<long, List<int>>(capacity: reference.Count);
-        foreach (var fp in reference)
+        var index = new Dictionary<long, List<int>>(capacity: referenceList.Count);
+        foreach (var fp in referenceList)
         {
             if (!index.TryGetValue(fp.Token, out var times))
             {
@@ -170,8 +194,7 @@ public class MatchingService : IMatcher<MatchQueryDto>
             times.Add(fp.AnchorTime);
         }
 
-        // Remove very common tokens ("audio stop words") that create false positives.
-        var tooCommon = Math.Max(200, reference.Count / 150);
+        var tooCommon = Math.Max(200, referenceList.Count / 150);
         foreach (var kv in index)
         {
             if (kv.Value.Count > tooCommon)
@@ -180,28 +203,24 @@ public class MatchingService : IMatcher<MatchQueryDto>
             }
         }
 
-        var offsetBinCount = new Dictionary<int, int>(capacity: query.Count);
+        _offsetBinCount.Clear();
         var bestBinVotes = 0;
         var bestBin = 0;
         const int offsetQuantization = 2;
 
-        // First pass: coarse vote on quantized offsets.
         foreach (var fpq in query)
         {
             if (!index.TryGetValue(fpq.Token, out var times) || times.Count == 0)
                 continue;
 
-            var maxUse = times.Count > 120 ? 12 : 28;
-            var limit = Math.Min(times.Count, maxUse);
-
-            for (var i = 0; i < limit; i++)
+            for (var i = 0; i < times.Count; i++)
             {
                 var off = times[i] - fpq.AnchorTime;
                 var bin = off / offsetQuantization;
 
-                offsetBinCount.TryGetValue(bin, out var c);
+                _offsetBinCount.TryGetValue(bin, out var c);
                 c++;
-                offsetBinCount[bin] = c;
+                _offsetBinCount[bin] = c;
 
                 if (c > bestBinVotes)
                 {
@@ -214,27 +233,23 @@ public class MatchingService : IMatcher<MatchQueryDto>
         if (bestBinVotes == 0)
             return 0;
 
-        // Second pass: exact offsets near the best coarse alignment.
+        _offsetCount.Clear();
         var bestExact = 0;
-        var offsetCount = new Dictionary<int, int>(capacity: query.Count);
         foreach (var fpq in query)
         {
             if (!index.TryGetValue(fpq.Token, out var times) || times.Count == 0)
                 continue;
 
-            var maxUse = times.Count > 120 ? 12 : 28;
-            var limit = Math.Min(times.Count, maxUse);
-
-            for (var i = 0; i < limit; i++)
+            for (var i = 0; i < times.Count; i++)
             {
                 var off = times[i] - fpq.AnchorTime;
                 var bin = off / offsetQuantization;
                 if (Math.Abs(bin - bestBin) > 1)
                     continue;
 
-                offsetCount.TryGetValue(off, out var c);
+                _offsetCount.TryGetValue(off, out var c);
                 c++;
-                offsetCount[off] = c;
+                _offsetCount[off] = c;
 
                 if (c > bestExact)
                     bestExact = c;

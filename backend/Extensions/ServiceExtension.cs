@@ -7,7 +7,6 @@ using Shared;
 using Mappings;
 using Repositories;
 using StubEntities;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace backend.Extensions;
 

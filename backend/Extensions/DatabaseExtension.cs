@@ -8,7 +8,16 @@ public static class DatabaseExtensions
     public static IServiceCollection AddDatabase(this IServiceCollection services, IConfiguration config)
     {
         services.AddDbContext<AppDB>(options =>
-            options.UseNpgsql(config.GetConnectionString("DefaultConnection")));
+        {
+            var commandTimeoutSeconds = config.GetValue<int?>("Database:CommandTimeoutSeconds");
+            options.UseNpgsql(
+                config.GetConnectionString("DefaultConnection"),
+                npgsql =>
+                {
+                    if (commandTimeoutSeconds is not null)
+                        npgsql.CommandTimeout(commandTimeoutSeconds.Value);
+                });
+        });
 
         return services;
     }

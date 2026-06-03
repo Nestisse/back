@@ -4,6 +4,9 @@ namespace Shared;
 public interface IMusicRepository<T> where T : class
 {
     Task<T?> GetById(int id);
+
+    /// <summary>Same graph as GetById, loaded with AsNoTracking (read-only).</summary>
+    Task<T?> GetByIdReadOnlyAsync(int id);
 }
 
 /// <summary>Persistance et requêtes métier sur les entités Music.</summary>
