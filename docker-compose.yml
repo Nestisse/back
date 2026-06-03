@@ -69,6 +69,9 @@ services:
       Matching__MinimumScore: ${MATCHING_MINIMUM_SCORE}
       Matching__MinimumWinnerRatio: ${MATCHING_MINIMUM_WINNER_RATIO}
       Matching__GoldenMinimumScore: ${MATCHING_GOLDEN_MINIMUM_SCORE:-50}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_SERVICE_NAME: sae-backend
     depends_on:
       postgres:
         condition: service_healthy
@@ -76,6 +79,8 @@ services:
         condition: service_completed_successfully
       db-seed-app-data:
         condition: service_completed_successfully
+      otel-collector:
+        condition: service_started
     volumes:
       - shazzamaleykum_datakeys:/root/.aspnet/DataProtection-Keys
     deploy:
@@ -93,14 +98,68 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       BODY_SIZE_LIMIT: ${BODY_SIZE_LIMIT:-32M}
       ORIGIN: ${ADMIN_ORIGIN}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_SERVICE_NAME: sae-administration
     depends_on:
       shazzamaleykum_backend:
+        condition: service_started
+      otel-collector:
         condition: service_started
     deploy:
       resources:
         limits:
           memory: 512M
 
+  # Observability: apps → otel-collector → Tempo → Grafana UI
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.120.0
+    restart: unless-stopped
+    command: ["--config=/etc/otel-collector.yaml"]
+    volumes:
+      - ./observability/otel-collector.yaml:/etc/otel-collector.yaml:ro
+    depends_on:
+      tempo:
+        condition: service_started
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  tempo:
+    image: grafana/tempo:2.7.1
+    restart: unless-stopped
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./observability/tempo.yaml:/etc/tempo.yaml:ro
+      - shazzamaleykum_tempo:/var/tempo
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    restart: unless-stopped
+    ports:
+      - "${GRAFANA_PORT:-55458}:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./observability/grafana-datasources.yaml:/etc/grafana/provisioning/datasources/tempo.yaml:ro
+      - shazzamaleykum_grafana:/var/lib/grafana
+    depends_on:
+      tempo:
+        condition: service_started
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
 volumes:
   shazzamaleykum_pgdata:
   shazzamaleykum_datakeys:
+  shazzamaleykum_tempo:
+  shazzamaleykum_grafana:

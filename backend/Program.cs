@@ -2,8 +2,9 @@ using Microsoft.AspNetCore.DataProtection;
 using backend.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.AddAppLogging();
 builder.Configuration.AddEnvironmentVariables();
+builder.AddAppLogging();
+builder.AddAppOpenTelemetry();
 
 builder.WebHost.ConfigureKestrel(options =>
 {
