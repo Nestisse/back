@@ -22,6 +22,7 @@ services:
     environment:
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
       Stub__Enabled: "false"
+      Database__CommandTimeoutSeconds: ${MIGRATION_COMMAND_TIMEOUT_SECONDS:-0}
     depends_on:
       postgres:
         condition: service_healthy

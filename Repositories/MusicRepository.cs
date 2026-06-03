@@ -17,6 +17,16 @@ public class MusicRepository : GenericRepository<MusicEntity>, IMusicPersistence
             .FirstOrDefaultAsync(m => m.Id == id);
     }
 
+    public async Task<MusicEntity?> GetByIdReadOnlyAsync(int id)
+    {
+        return await Set
+            .AsNoTracking()
+            .Include(m => m.Album)
+            .ThenInclude(a => a!.Artist)
+            .Include(m => m.FeaturingArtists)
+            .FirstOrDefaultAsync(m => m.Id == id);
+    }
+
     public async Task<MusicEntity?> GetByTitleAndAlbumAsync(string title, int albumId)
     {
         return await Set

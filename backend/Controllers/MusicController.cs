@@ -52,7 +52,6 @@ public class MusicController : ControllerBase
                 _telemetry.RecordRequest(HttpOutcomes.NotFound);
                 return NotFound();
             }
-
             MusicDto? music = await LoadResultMusicAsync(matchId.Value);
             if (music == null)
             {
@@ -83,7 +82,7 @@ public class MusicController : ControllerBase
         using var phase = _telemetry.TrackPhase(MatchPhases.LoadResultMusic);
         phase.Activity?.SetTag("match.music_id", musicId);
 
-        var music = await _musicRepository.GetById(musicId);
+        var music = await _musicRepository.GetByIdReadOnlyAsync(musicId);
 
         phase.Activity?.SetTag("match.result_found", music != null);
         phase.SetOutcome(music != null ? PhaseOutcomes.Ok : PhaseOutcomes.NotFound);

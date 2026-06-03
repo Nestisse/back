@@ -4,19 +4,25 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Repositories;
 
-public class FingerprintRepository : GenericRepository<FingerprintEntity>, IFingerprintsRepository<FingerprintEntity>
+public class FingerprintRepository(AppDB context)
+    : GenericRepository<FingerprintEntity>(context), IFingerprintsRepository<FingerprintEntity>
 {
-    public FingerprintRepository(AppDB context) : base(context) { }
-    public async Task<List<FingerprintEntity>> GetMatches(List<long> hashes)
+    public async Task<List<FingerprintEntity>> GetMatches(long[] hashes)
     {
-       return await this.Set
-                        .AsNoTracking() 
-                        .Where(f => hashes.Contains(f.Token))
-                        .ToListAsync();
+        if (hashes.Length == 0)
+        {
+            return [];
+        }
+
+        return await Set
+            .AsNoTracking()
+            .Where(f => hashes.Contains(f.Token))
+            .ToListAsync();
     }
+
     public async Task InsertBatch(List<FingerprintEntity> fingerprints)
     {
-        await this.Set.AddRangeAsync(fingerprints);
+        await Set.AddRangeAsync(fingerprints);
         await Context.SaveChangesAsync();
     }
 

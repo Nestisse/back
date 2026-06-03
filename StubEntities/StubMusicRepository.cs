@@ -24,6 +24,8 @@ public class StubMusicRepository : IMusicPersistenceRepository<MusicEntity>
         return Task.FromResult<MusicEntity?>(music);
     }
 
+    public Task<MusicEntity?> GetByIdReadOnlyAsync(int id) => GetById(id);
+
     public Task<MusicEntity?> GetByTitleAndAlbumAsync(string title, int albumId)
     {
         var music = _musics.FirstOrDefault(m => m.Title == title && m.AlbumId == albumId);

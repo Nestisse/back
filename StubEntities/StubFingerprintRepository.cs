@@ -32,7 +32,7 @@ public class StubFingerprintRepository : IFingerprintsRepository<FingerprintEnti
         _fingerprints = LoadFromCsv(csvPath);
     }
 
-    public Task<List<FingerprintEntity>> GetMatches(List<long> hashes)
+    public Task<List<FingerprintEntity>> GetMatches(long[] hashes)
     {
         var matches = _fingerprints.Where(f => hashes.Contains(f.Token)).ToList();
         return Task.FromResult(matches);

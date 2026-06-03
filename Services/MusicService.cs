@@ -22,6 +22,12 @@ public class MusicService : IMusicRepository<MusicDto>
         return musicEntity == null ? null : _mapper.Map<MusicDto>(musicEntity);
     }
 
+    public async Task<MusicDto?> GetByIdReadOnlyAsync(int id)
+    {
+        var musicEntity = await _musicRepository.GetByIdReadOnlyAsync(id);
+        return musicEntity == null ? null : _mapper.Map<MusicDto>(musicEntity);
+    }
+
     public async Task<bool> DeleteAsync(int id)
     {
         var musicEntity = await _musicRepository.GetById(id);

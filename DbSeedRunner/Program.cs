@@ -174,7 +174,7 @@ internal static class Program
                     ADD CONSTRAINT "FK_Fingerprints_Musics_MusicId"
                     FOREIGN KEY ("MusicId") REFERENCES "Musics" ("Id") ON DELETE CASCADE NOT VALID;
                 ALTER TABLE "Fingerprints" VALIDATE CONSTRAINT "FK_Fingerprints_Musics_MusicId";
-                CREATE INDEX "IX_Fingerprints_Token" ON "Fingerprints" ("Token");
+                CREATE INDEX "IX_Fingerprints_Token" ON "Fingerprints" ("Token") INCLUDE ("MusicId", "AnchorTime");
                 SET LOCAL session_replication_role = DEFAULT;
                 SET LOCAL synchronous_commit = DEFAULT;
                 """,
