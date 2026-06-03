@@ -37,15 +37,16 @@ public class MatchMetricsContractTests
     }
 
     [Fact]
-    public void MatchingTelemetry_RegistersExpectedInstruments()
+    public void MatchTelemetry_RegistersExpectedInstruments()
     {
+        var telemetry = new MatchTelemetry();
         var instruments = new List<(string Name, string? Unit)>();
 
         using var listener = new MeterListener
         {
             InstrumentPublished = (instrument, meterListener) =>
             {
-                if (instrument.Meter.Name == MatchingTelemetry.MeterName)
+                if (instrument.Meter.Name == MatchTelemetry.MeterName)
                 {
                     meterListener.EnableMeasurementEvents(instrument);
                     instruments.Add((instrument.Name, instrument.Unit));
@@ -54,8 +55,8 @@ public class MatchMetricsContractTests
         };
         listener.Start();
 
-        MatchingTelemetry.RecordRequest(MatchOutcomes.HttpSuccess);
-        using (MatchingTelemetry.TrackPhase(MatchPhases.Find)) { }
+        telemetry.RecordRequest(MatchOutcomes.HttpSuccess);
+        using (telemetry.TrackPhase(MatchPhases.Find)) { }
 
         instruments.Should().Contain(i =>
             i.Name == MatchMetrics.PhaseDuration && i.Unit == MatchMetrics.PhaseDurationUnit);

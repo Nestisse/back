@@ -174,7 +174,7 @@ public class TestMatching
 
         var repository = new StubFingerprintRepository(GetCsvPath());
         var logger = NullLogger<MatchingService>.Instance;
-        var sut = new MatchingService(repository, logger, config);
+        var sut = new MatchingService(repository, logger, telemetry: null, configuration: config);
 
         var queryFingerprints = new List<QueryFingerprintDto>
         {

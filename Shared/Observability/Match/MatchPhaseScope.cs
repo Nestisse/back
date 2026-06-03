@@ -2,17 +2,19 @@ using System.Diagnostics;
 
 namespace Shared.Observability.Match;
 
-public sealed class MatchPhaseScope : IDisposable
+internal sealed class MatchPhaseScope : IMatchPhaseScope
 {
+    private readonly MatchTelemetry _telemetry;
     private readonly Stopwatch _stopwatch = Stopwatch.StartNew();
     private readonly string _phase;
     private string _outcome = MatchOutcomes.PhaseOk;
     private bool _disposed;
 
-    internal MatchPhaseScope(string phase)
+    internal MatchPhaseScope(MatchTelemetry telemetry, string phase)
     {
+        _telemetry = telemetry;
         _phase = phase;
-        Activity = MatchingTelemetry.ActivitySource.StartActivity(phase, ActivityKind.Internal);
+        Activity = _telemetry.ActivitySource.StartActivity(phase, ActivityKind.Internal);
     }
 
     public Activity? Activity { get; }
@@ -27,7 +29,7 @@ public sealed class MatchPhaseScope : IDisposable
         }
 
         _disposed = true;
-        MatchingTelemetry.RecordPhase(_phase, _stopwatch.Elapsed.TotalSeconds, _outcome);
+        _telemetry.RecordPhase(_phase, _stopwatch.Elapsed.TotalSeconds, _outcome);
         Activity?.Dispose();
     }
 }

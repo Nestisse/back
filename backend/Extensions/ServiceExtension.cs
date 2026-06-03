@@ -7,7 +7,6 @@ using Shared;
 using Mappings;
 using Repositories;
 using StubEntities;
-using backend.Observability.Match;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace backend.Extensions;
@@ -25,7 +24,6 @@ public static class ServicesExtensions
         services.AddScoped<MusicService>();
         services.AddScoped<IMusicRepository<MusicDto>>(sp => sp.GetRequiredService<MusicService>());
         services.AddScoped<MusicCreationService>();
-        services.AddScoped<MatchHttpTelemetry>();
 
         services.AddScoped<IFingerprintsRepository<FingerprintEntity>>(sp =>
             useStubs ? new StubFingerprintRepository() : ActivatorUtilities.CreateInstance<FingerprintRepository>(sp));

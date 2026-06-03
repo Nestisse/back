@@ -5,9 +5,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using backend.Observability.Match;
 using Services;
 using Shared;
+using Shared.Observability.Match;
 
 namespace backend.Controllers;
 
@@ -20,21 +20,21 @@ public class MusicController : ControllerBase
     private readonly MusicService _musicService;
     private readonly MusicCreationService _musicCreationService;
     private readonly IMatcher<MatchQueryDto> _matcher;
-    private readonly MatchHttpTelemetry _matchTelemetry;
+    private readonly IMatchTelemetry? _telemetry;
 
     public MusicController(
         IMusicRepository<MusicDto> musicRepository,
         MusicService musicService,
         MusicCreationService musicCreationService,
         IMatcher<MatchQueryDto> matcher,
-        MatchHttpTelemetry matchTelemetry,
+        IMatchTelemetry? telemetry,
         ILogger<MusicController> logger)
     {
         _musicRepository = musicRepository;
         _musicService = musicService;
         _musicCreationService = musicCreationService;
         _matcher = matcher;
-        _matchTelemetry = matchTelemetry;
+        _telemetry = telemetry;
         _logger = logger;
     }
 
@@ -49,28 +49,26 @@ public class MusicController : ControllerBase
             int? matchId = await _matcher.FindBestMatch(query);
             if (matchId == null)
             {
-                _matchTelemetry.RecordNotFound();
+                _telemetry?.RecordRequest(MatchOutcomes.HttpNotFound);
                 return NotFound();
             }
 
-            MusicDto? music = await _matchTelemetry.LoadResultMusicAsync(
-                matchId.Value,
-                () => _musicRepository.GetById(matchId.Value));
+            MusicDto? music = await LoadResultMusicAsync(matchId.Value);
             if (music == null)
             {
                 _logger.LogWarning(
                     "Match found with ID {MatchId}, but no corresponding music found in repository.",
                     matchId.Value);
-                _matchTelemetry.RecordOrphanMatch();
+                _telemetry?.RecordRequest(MatchOutcomes.HttpOrphanMatch);
                 return NotFound();
             }
 
-            _matchTelemetry.RecordSuccess();
+            _telemetry?.RecordRequest(MatchOutcomes.HttpSuccess);
             return Ok(music);
         }
         catch (Exception ex)
         {
-            _matchTelemetry.RecordError();
+            _telemetry?.RecordRequest(MatchOutcomes.HttpError);
             _logger.LogError(
                 "An error occurred while processing the match request : {Message}",
                 ex.Message);
@@ -78,6 +76,18 @@ public class MusicController : ControllerBase
                 StatusCodes.Status500InternalServerError,
                 "An error occurred while processing the request.");
         }
+    }
+
+    private async Task<MusicDto?> LoadResultMusicAsync(int musicId)
+    {
+        using var phase = _telemetry?.TrackPhase(MatchPhases.LoadResultMusic);
+        phase?.Activity?.SetTag("match.music_id", musicId);
+
+        var music = await _musicRepository.GetById(musicId);
+
+        phase?.Activity?.SetTag("match.result_found", music != null);
+        phase?.SetOutcome(music != null ? MatchOutcomes.PhaseOk : MatchOutcomes.PhaseNotFound);
+        return music;
     }
 
     [HttpGet("{id}")]

@@ -24,16 +24,18 @@ public static class OpenTelemetryExtension
             ?? Environment.GetEnvironmentVariable("OTEL_SERVICE_NAME")
             ?? DefaultServiceName;
 
+        builder.Services.AddSingleton<IMatchTelemetry, MatchTelemetry>();
+
         builder.Services.AddOpenTelemetry()
             .ConfigureResource(resource => resource.AddService(serviceName))
             .WithTracing(tracing => tracing
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation()
-                .AddSource(MatchingTelemetry.ActivitySourceName))
+                .AddSource(MatchTelemetry.ActivitySourceName))
             .WithMetrics(metrics => metrics
                 .AddAspNetCoreInstrumentation()
                 .AddRuntimeInstrumentation()
-                .AddMeter(MatchingTelemetry.MeterName))
+                .AddMeter(MatchTelemetry.MeterName))
             .UseOtlpExporter();
 
         return builder;
