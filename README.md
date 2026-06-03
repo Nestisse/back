@@ -41,6 +41,26 @@ Variables notables :
 
 En dotnet, ces variables suivent aussi la convention ASP.NET : doubles underscores → sections (`Jwt__Secret` → `Jwt:Secret`).
 
+### Logging (EF / PostgreSQL)
+
+| Environnement | `Microsoft.EntityFrameworkCore.Database.Command` | Effet |
+| ------------- | ------------------------------------------------ | ----- |
+| Development | `Information` | Requêtes SQL EF dans les logs (`Executed DbCommand`) |
+| Production | `None` | Pas de SQL ligne à ligne |
+
+Override temporaire en prod : `Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command=Information`.
+
+### Observabilité OpenTelemetry (Npgsql)
+
+Quand `OTEL_EXPORTER_OTLP_ENDPOINT` est défini (voir `docker-compose.observability.yml` ou `.env.example`), le backend exporte :
+
+| Source | Rôle |
+| ------ | ---- |
+| `AddNpgsql` / `AddNpgsqlInstrumentation` | Spans et métriques driver Npgsql (commandes SQL, connexions) |
+| `MatchTelemetry` | Spans/métriques métier du endpoint match |
+
+Les spans DB proviennent uniquement de Npgsql (niveau driver). L’instrumentation EF Core n’est pas activée pour éviter des spans qui se chevaucheraient sur une même requête. Les logs EF (`Database.Command`) restent complémentaires en dev.
+
 ### Matching (`MatchingService`)
 
 Définir dans `appsettings*.json` (ou équivalent environnement : `Matching__MinimumScore`, `Matching__MinimumWinnerRatio`) :
