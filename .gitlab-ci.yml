@@ -41,50 +41,106 @@ default:
     reports:
       junit: "**/TestResults.trx"
 
-"🔖 Push image vers Harbor":
+.docker-harbor-push:
   stage: "🔖 Docker/Harbor"
   image: docker:24-dind
   services:
     - docker:24-dind
   variables:
-    # 1. On dit au daemon de NE PAS utiliser TLS (donc d'écouter sur 2375)
     DOCKER_TLS_CERTDIR: ""
-    # 2. On dit au client d'aller chercher sur le port 2375
     DOCKER_HOST: tcp://docker:2375
     DOCKER_DRIVER: overlay2
-
   before_script:
     - until docker info > /dev/null 2>&1; do echo "Attente du daemon Docker..."; sleep 1; done
     - echo $HARBOR_PASSWORD | docker login $HARBOR_HOST -u $HARBOR_USERNAME --password-stdin
-
-  script:
-    - echo "📦 Packaging app with Docker"
-    - |
-      for image in backend db-apply-migrations db-seed-app-data; do
-        case "$image" in
-          backend) dockerfile=Dockerfile ;;
-          db-apply-migrations) dockerfile=Dockerfile.db-apply ;;
-          db-seed-app-data) dockerfile=Dockerfile.db-seed ;;
-        esac
-        docker build -f "$dockerfile" -t "$HARBOR_HOST/$HARBOR_PROJECT/$image:latest" .
-        docker tag "$HARBOR_HOST/$HARBOR_PROJECT/$image:latest" "$HARBOR_HOST/$HARBOR_PROJECT/$image:$CI_COMMIT_SHA"
-        docker push "$HARBOR_HOST/$HARBOR_PROJECT/$image:$CI_COMMIT_SHA"
-        docker push "$HARBOR_HOST/$HARBOR_PROJECT/$image:latest"
-      done
-    - echo "🔖 Images pushed :"
-    - docker image ls
-
   after_script:
     - docker logout $HARBOR_HOST
-  when: manual
-  only:
-    - master
+
+"🔖 Push backend":
+  extends: .docker-harbor-push
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "master" && $FORCE_DOCKER_PUSH == "true"'
+      when: manual
+    - if: '$CI_COMMIT_BRANCH == "master"'
+      changes:
+        - backend/**/*
+        - Services/**/*
+        - Repositories/**/*
+        - Dto/**/*
+        - Shared/**/*
+        - Entities/**/*
+        - Mappings/**/*
+        - Dockerfile
+        - backend.slnx
+      when: manual
+  script:
+    - echo "📦 Build & push backend (code modifié)"
+    - docker build -f Dockerfile -t "$HARBOR_HOST/$HARBOR_PROJECT/backend:latest" .
+    - docker tag "$HARBOR_HOST/$HARBOR_PROJECT/backend:latest" "$HARBOR_HOST/$HARBOR_PROJECT/backend:$CI_COMMIT_SHA"
+    - docker push "$HARBOR_HOST/$HARBOR_PROJECT/backend:$CI_COMMIT_SHA"
+    - docker push "$HARBOR_HOST/$HARBOR_PROJECT/backend:latest"
+    - docker image ls "$HARBOR_HOST/$HARBOR_PROJECT/backend"
+
+"🔖 Push db-apply-migrations":
+  extends: .docker-harbor-push
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "master" && $FORCE_DOCKER_PUSH == "true"'
+      when: manual
+    - if: '$CI_COMMIT_BRANCH == "master"'
+      changes:
+        - Entities/**/*
+        - StubEntities/**/*
+        - backend/**/*
+        - Services/**/*
+        - Repositories/**/*
+        - Dto/**/*
+        - Shared/**/*
+        - Mappings/**/*
+        - Dockerfile.db-apply
+        - dotnet-tools.json
+        - backend.slnx
+      when: manual
+  script:
+    - echo "📦 Build & push db-apply-migrations (code modifié)"
+    - docker build -f Dockerfile.db-apply -t "$HARBOR_HOST/$HARBOR_PROJECT/db-apply-migrations:latest" .
+    - docker tag "$HARBOR_HOST/$HARBOR_PROJECT/db-apply-migrations:latest" "$HARBOR_HOST/$HARBOR_PROJECT/db-apply-migrations:$CI_COMMIT_SHA"
+    - docker push "$HARBOR_HOST/$HARBOR_PROJECT/db-apply-migrations:$CI_COMMIT_SHA"
+    - docker push "$HARBOR_HOST/$HARBOR_PROJECT/db-apply-migrations:latest"
+    - docker image ls "$HARBOR_HOST/$HARBOR_PROJECT/db-apply-migrations"
+
+"🔖 Push db-seed-app-data":
+  extends: .docker-harbor-push
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "master" && $FORCE_DOCKER_PUSH == "true"'
+      when: manual
+    - if: '$CI_COMMIT_BRANCH == "master"'
+      changes:
+        - DbSeedRunner/**/*
+        - Entities/**/*
+        - StubEntities/**/*
+        - Dto/**/*
+        - Shared/**/*
+        - Dockerfile.db-seed
+        - backend.slnx
+      when: manual
+  script:
+    - echo "📦 Build & push db-seed-app-data (code modifié)"
+    - docker build -f Dockerfile.db-seed -t "$HARBOR_HOST/$HARBOR_PROJECT/db-seed-app-data:latest" .
+    - docker tag "$HARBOR_HOST/$HARBOR_PROJECT/db-seed-app-data:latest" "$HARBOR_HOST/$HARBOR_PROJECT/db-seed-app-data:$CI_COMMIT_SHA"
+    - docker push "$HARBOR_HOST/$HARBOR_PROJECT/db-seed-app-data:$CI_COMMIT_SHA"
+    - docker push "$HARBOR_HOST/$HARBOR_PROJECT/db-seed-app-data:latest"
+    - docker image ls "$HARBOR_HOST/$HARBOR_PROJECT/db-seed-app-data"
 
 "🚀 Deploy production webhook":
   stage: "🚀 Deploy"
   image: curlimages/curl:latest
-  dependencies:
-    - "🔖 Push image vers Harbor"
+  needs:
+    - job: "🔖 Push backend"
+      optional: true
+    - job: "🔖 Push db-apply-migrations"
+      optional: true
+    - job: "🔖 Push db-seed-app-data"
+      optional: true
   variables:
     DEPLOY_WEBHOOK_URL: https://webhooks.hucode.fr/hooks/deploy-zzazzam
     DEPLOY_TIMEOUT_SECONDS: "600"
@@ -124,6 +180,6 @@ default:
         exit 1
       fi
       echo "=== Déploiement terminé avec succès ==="
-  when: manual
-  only:
-    - master
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "master"'
+      when: manual
