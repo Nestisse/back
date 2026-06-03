@@ -22,6 +22,7 @@ default:
 "🏗️ Build backend":
   stage: "🏗️ Build"
   image: mcr.microsoft.com/dotnet/sdk:10.0
+  needs: []
   script:
     - dotnet restore
     - dotnet build --no-restore --configuration Release
@@ -29,6 +30,8 @@ default:
 "🧪 Test backend":
   stage: "🧪 Test"
   image: mcr.microsoft.com/dotnet/sdk:10.0
+  needs:
+    - "🏗️ Build backend"
   script:
     - dotnet restore
     - dotnet build --configuration Release
@@ -58,6 +61,8 @@ default:
 
 "🔖 Push backend":
   extends: .docker-harbor-push
+  needs:
+    - "🧪 Test backend"
   rules:
     - if: '$CI_COMMIT_BRANCH == "master" && $FORCE_DOCKER_PUSH == "true"'
       when: manual
@@ -83,6 +88,8 @@ default:
 
 "🔖 Push db-apply-migrations":
   extends: .docker-harbor-push
+  needs:
+    - "🧪 Test backend"
   rules:
     - if: '$CI_COMMIT_BRANCH == "master" && $FORCE_DOCKER_PUSH == "true"'
       when: manual
@@ -110,6 +117,8 @@ default:
 
 "🔖 Push db-seed-app-data":
   extends: .docker-harbor-push
+  needs:
+    - "🧪 Test backend"
   rules:
     - if: '$CI_COMMIT_BRANCH == "master" && $FORCE_DOCKER_PUSH == "true"'
       when: manual
@@ -134,13 +143,8 @@ default:
 "🚀 Deploy production webhook":
   stage: "🚀 Deploy"
   image: curlimages/curl:latest
-  needs:
-    - job: "🔖 Push backend"
-      optional: true
-    - job: "🔖 Push db-apply-migrations"
-      optional: true
-    - job: "🔖 Push db-seed-app-data"
-      optional: true
+  # needs: [] — ne pas attendre les pushes Harbor ; lancer après au moins un « 🔖 Push … » si besoin.
+  needs: []
   variables:
     DEPLOY_WEBHOOK_URL: https://webhooks.hucode.fr/hooks/deploy-zzazzam
     DEPLOY_TIMEOUT_SECONDS: "600"
