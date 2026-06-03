@@ -76,6 +76,14 @@ Le service `postgres` a un healthcheck, puis la chaîne de bootstrap s’exécut
 docker compose --env-file .env up -d
 ```
 
+Observability (Tempo, Prometheus, Grafana) est **optionnelle** via le profil `observability` (~1,5 Go RAM) :
+
+```bash
+docker compose --profile observability --env-file .env up -d
+```
+
+Définir `OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318` dans `.env` pour activer l’export OTel côté backend/administration. Sans ce profil, l’API tourne sans stack de monitoring.
+
 Les volumes **dev** et **prod** ont des noms différents pour ne pas mélanger les données.
 
 ## Lancer en local (sans Docker)

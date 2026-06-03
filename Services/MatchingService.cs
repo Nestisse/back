@@ -1,4 +1,5 @@
 using Shared;
+using Shared.Observability.Match;
 using Dto.Query;
 using Entities;
 using Microsoft.Extensions.Logging;
@@ -35,71 +36,102 @@ public class MatchingService : IMatcher<MatchQueryDto>
         _minimumWinnerRatio = section?.GetValue<double?>("MinimumWinnerRatio") ?? DefaultMinimumWinnerRatio;
         _goldenMinimumScore = section?.GetValue<int?>("GoldenMinimumScore") ?? DefaultGoldenMinimumScore;
     }
+
     public async Task<int?> FindBestMatch(MatchQueryDto query)
     {
+        using var findPhase = MatchingTelemetry.TrackPhase(MatchPhases.Find);
+
         _logger.LogInformation("Start matching - query fingerprints: {FingerprintCount}", query.Fingerprints.Count);
         if (query.Fingerprints == null || query.Fingerprints.Count == 0)
         {
             _logger.LogWarning("Empty query fingerprints.");
+            MatchingTelemetry.CompleteFind(findPhase, MatchOutcomes.EmptyQuery);
             return null;
         }
 
         List<long> queryHashes = query.Fingerprints.Select(f => f.Token).ToList();
+        findPhase.Activity?.SetTag("match.query_fingerprint_count", queryHashes.Count);
 
-        List<FingerprintEntity> dbFingerprints = await _fingerprintsRepository.GetMatches(queryHashes);
+        List<FingerprintEntity> dbFingerprints;
+        using (var sqlPhase = MatchingTelemetry.TrackPhase(MatchPhases.LoadDbFingerprints))
+        {
+            dbFingerprints = await _fingerprintsRepository.GetMatches(queryHashes);
+            sqlPhase.Activity?.SetTag("match.db_candidate_count", dbFingerprints.Count);
+        }
+
         _logger.LogInformation("Candidate DB fingerprints: {FingerprintCount}", dbFingerprints.Count);
-
         if (dbFingerprints.Count == 0)
         {
             _logger.LogWarning("No candidate DB fingerprints found.");
+            MatchingTelemetry.CompleteFind(findPhase, MatchOutcomes.NoCandidates);
             return null;
         }
 
-        return FindBestMatchVoteBased(dbFingerprints, query.Fingerprints);
+        (int? result, string outcome) = FindBestMatchVoteBased(dbFingerprints, query.Fingerprints);
+        MatchingTelemetry.CompleteFind(findPhase, outcome, result);
+        return result;
     }
 
-    private int? FindBestMatchVoteBased(List<FingerprintEntity> dbFingerprints, List<QueryFingerprintDto> queryFingerprints)
+    private (int? MusicId, string Outcome) FindBestMatchVoteBased(
+        List<FingerprintEntity> dbFingerprints,
+        List<QueryFingerprintDto> queryFingerprints)
     {
         var bestMusicId = (int?)null;
         var bestScore = 0;
         var runnerUpScore = 0;
 
-        foreach (var group in dbFingerprints.GroupBy(fp => fp.MusicId))
+        using (var scorePhase = MatchingTelemetry.TrackPhase(MatchPhases.ScoreCandidates))
         {
-            var refFingerprints = group.ToList();
-            var score = ScoreMatchVoteBased(refFingerprints, queryFingerprints);
+            foreach (var group in dbFingerprints.GroupBy(fp => fp.MusicId))
+            {
+                var refFingerprints = group.ToList();
+                var score = ScoreMatchVoteBased(refFingerprints, queryFingerprints);
 
-            if (score > bestScore)
-            {
-                runnerUpScore = bestScore;
-                bestScore = score;
-                bestMusicId = group.Key;
+                if (score > bestScore)
+                {
+                    runnerUpScore = bestScore;
+                    bestScore = score;
+                    bestMusicId = group.Key;
+                }
+                else if (score > runnerUpScore)
+                {
+                    runnerUpScore = score;
+                }
             }
-            else if (score > runnerUpScore)
-            {
-                runnerUpScore = score;
-            }
+
+            scorePhase.Activity?.SetTag("match.best_score", bestScore);
+            scorePhase.Activity?.SetTag("match.runner_up_score", runnerUpScore);
         }
+
+        using var rulesPhase = MatchingTelemetry.TrackPhase(MatchPhases.ApplyRules);
+        rulesPhase.Activity?.SetTag("match.best_score", bestScore);
+        rulesPhase.Activity?.SetTag("match.runner_up_score", runnerUpScore);
 
         _logger.LogInformation("Best match: MusicId={MusicId}, Score={Score}, RunnerUpScore={RunnerUpScore}",
             bestMusicId, bestScore, runnerUpScore);
 
         if (bestScore == 0)
-            return null;
+        {
+            rulesPhase.SetOutcome(MatchOutcomes.NoScore);
+            return (null, MatchOutcomes.NoScore);
+        }
 
         if (bestScore < _minimumScore)
         {
             _logger.LogWarning("Rejected: score {Score} < {MinimumScore}", bestScore, _minimumScore);
-            return null;
+            rulesPhase.SetOutcome(MatchOutcomes.BelowMinScore);
+            return (null, MatchOutcomes.BelowMinScore);
         }
 
         if (runnerUpScore <= 0)
         {
             _logger.LogInformation("No runner-up candidate; score threshold already satisfied.");
-            return bestMusicId;
+            rulesPhase.SetOutcome(MatchOutcomes.Found);
+            return (bestMusicId, MatchOutcomes.Found);
         }
 
         var ratio = (double)bestScore / runnerUpScore;
+        rulesPhase.Activity?.SetTag("match.winner_ratio", ratio);
         _logger.LogInformation("Winner vs runner-up ratio: {Ratio:F2}", ratio);
 
         if (ratio < _minimumWinnerRatio)
@@ -112,15 +144,18 @@ public class MatchingService : IMatcher<MatchQueryDto>
                     _goldenMinimumScore,
                     ratio,
                     _minimumWinnerRatio);
-                return bestMusicId;
+                rulesPhase.SetOutcome(MatchOutcomes.GoldenMatch);
+                return (bestMusicId, MatchOutcomes.GoldenMatch);
             }
 
             _logger.LogWarning("Rejected: ratio {Ratio:F2} < {MinimumWinnerRatio}",
                 ratio, _minimumWinnerRatio);
-            return null;
+            rulesPhase.SetOutcome(MatchOutcomes.BelowMinRatio);
+            return (null, MatchOutcomes.BelowMinRatio);
         }
 
-        return bestMusicId;
+        rulesPhase.SetOutcome(MatchOutcomes.Found);
+        return (bestMusicId, MatchOutcomes.Found);
     }
 
     private static int ScoreMatchVoteBased(List<FingerprintEntity> reference, List<QueryFingerprintDto> query)
@@ -213,5 +248,4 @@ public class MatchingService : IMatcher<MatchQueryDto>
 
         return bestExact;
     }
-
 }

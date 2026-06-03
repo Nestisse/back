@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using backend.Observability.Match;
 using Services;
 using Shared;
 
@@ -19,18 +20,21 @@ public class MusicController : ControllerBase
     private readonly MusicService _musicService;
     private readonly MusicCreationService _musicCreationService;
     private readonly IMatcher<MatchQueryDto> _matcher;
+    private readonly MatchHttpTelemetry _matchTelemetry;
 
     public MusicController(
         IMusicRepository<MusicDto> musicRepository,
         MusicService musicService,
         MusicCreationService musicCreationService,
         IMatcher<MatchQueryDto> matcher,
+        MatchHttpTelemetry matchTelemetry,
         ILogger<MusicController> logger)
     {
         _musicRepository = musicRepository;
         _musicService = musicService;
         _musicCreationService = musicCreationService;
         _matcher = matcher;
+        _matchTelemetry = matchTelemetry;
         _logger = logger;
     }
 
@@ -45,20 +49,28 @@ public class MusicController : ControllerBase
             int? matchId = await _matcher.FindBestMatch(query);
             if (matchId == null)
             {
+                _matchTelemetry.RecordNotFound();
                 return NotFound();
             }
-            MusicDto? music = await _musicRepository.GetById(matchId.Value);
+
+            MusicDto? music = await _matchTelemetry.LoadResultMusicAsync(
+                matchId.Value,
+                () => _musicRepository.GetById(matchId.Value));
             if (music == null)
             {
                 _logger.LogWarning(
                     "Match found with ID {MatchId}, but no corresponding music found in repository.",
                     matchId.Value);
+                _matchTelemetry.RecordOrphanMatch();
                 return NotFound();
             }
+
+            _matchTelemetry.RecordSuccess();
             return Ok(music);
         }
         catch (Exception ex)
         {
+            _matchTelemetry.RecordError();
             _logger.LogError(
                 "An error occurred while processing the match request : {Message}",
                 ex.Message);
