@@ -39,7 +39,7 @@ public class MatchMetricsContractTests
     [Fact]
     public void MatchTelemetry_RegistersExpectedInstruments()
     {
-        var telemetry = new MatchTelemetry();
+        using var telemetry = new MatchTelemetry();
         var instruments = new List<(string Name, string? Unit)>();
 
         using var listener = new MeterListener
@@ -55,7 +55,7 @@ public class MatchMetricsContractTests
         };
         listener.Start();
 
-        telemetry.RecordRequest(MatchOutcomes.HttpSuccess);
+        telemetry.RecordRequest(HttpOutcomes.Success);
         using (telemetry.TrackPhase(MatchPhases.Find)) { }
 
         instruments.Should().Contain(i =>

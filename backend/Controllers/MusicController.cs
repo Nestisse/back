@@ -49,7 +49,7 @@ public class MusicController : ControllerBase
             int? matchId = await _matcher.FindBestMatch(query);
             if (matchId == null)
             {
-                _telemetry.RecordRequest(MatchOutcomes.HttpNotFound);
+                _telemetry.RecordRequest(HttpOutcomes.NotFound);
                 return NotFound();
             }
 
@@ -59,16 +59,16 @@ public class MusicController : ControllerBase
                 _logger.LogWarning(
                     "Match found with ID {MatchId}, but no corresponding music found in repository.",
                     matchId.Value);
-                _telemetry.RecordRequest(MatchOutcomes.HttpOrphanMatch);
+                _telemetry.RecordRequest(HttpOutcomes.OrphanMatch);
                 return NotFound();
             }
 
-            _telemetry.RecordRequest(MatchOutcomes.HttpSuccess);
+            _telemetry.RecordRequest(HttpOutcomes.Success);
             return Ok(music);
         }
         catch (Exception ex)
         {
-            _telemetry.RecordRequest(MatchOutcomes.HttpError);
+            _telemetry.RecordRequest(HttpOutcomes.Error);
             _logger.LogError(
                 "An error occurred while processing the match request : {Message}",
                 ex.Message);
@@ -86,7 +86,7 @@ public class MusicController : ControllerBase
         var music = await _musicRepository.GetById(musicId);
 
         phase.Activity?.SetTag("match.result_found", music != null);
-        phase.SetOutcome(music != null ? MatchOutcomes.PhaseOk : MatchOutcomes.PhaseNotFound);
+        phase.SetOutcome(music != null ? PhaseOutcomes.Ok : PhaseOutcomes.NotFound);
         return music;
     }
 

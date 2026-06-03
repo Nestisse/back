@@ -5,7 +5,7 @@ using Dto.Auth;
 using Shared;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 
 namespace Services;
 
@@ -15,13 +15,13 @@ public class AuthService : IAuthService<RegisterDto, LoginDto>
 {
     private readonly SignInManager<IdentityUser> _signInManager;
     private readonly RoleManager<IdentityRole> _roleManager;
-    private readonly IConfiguration _configuration;
+    private readonly JwtOptions _jwt;
 
-    public AuthService(SignInManager<IdentityUser> signInManager, RoleManager<IdentityRole> roleManager, IConfiguration configuration)
+    public AuthService(SignInManager<IdentityUser> signInManager, RoleManager<IdentityRole> roleManager, IOptions<JwtOptions> jwtOptions)
     {
         _signInManager = signInManager;
         _roleManager = roleManager;
-        _configuration = configuration;
+        _jwt = jwtOptions.Value;
     }
 
     public async Task<IdentityResult> RegisterAsync(RegisterDto model)
@@ -90,8 +90,8 @@ public class AuthService : IAuthService<RegisterDto, LoginDto>
 
     private async Task<JwtSecurityToken> BuildToken(List<Claim> claims)
     {
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Secret"]!));
-        var expireMinutes = _configuration.GetValue("Jwt:ExpireMinutes", 60);
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwt.Secret!));
+        var expireMinutes = _jwt.ExpireMinutes;
 
         return new JwtSecurityToken(
             expires: DateTime.UtcNow.AddMinutes(expireMinutes),

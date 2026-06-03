@@ -3,7 +3,7 @@ using System.Diagnostics.Metrics;
 
 namespace Shared.Observability.Match;
 
-public sealed class MatchTelemetry : IMatchTelemetry
+public sealed class MatchTelemetry : IMatchTelemetry, IDisposable
 {
     public const string ActivitySourceName = "SAE.Matching";
     public const string MeterName = "SAE.Matching";
@@ -58,5 +58,11 @@ public sealed class MatchTelemetry : IMatchTelemetry
     public void RecordRequest(string httpOutcome)
     {
         _requestCounter.Add(1, new TagList { { "outcome", httpOutcome } });
+    }
+
+    public void Dispose()
+    {
+        _meter.Dispose();
+        _activitySource.Dispose();
     }
 }

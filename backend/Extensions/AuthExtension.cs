@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using Services;
 
 namespace backend.Extensions;
 
@@ -7,9 +8,11 @@ public static class AuthExtensions
 {
     public static IServiceCollection AddJwtAuth(this IServiceCollection services, IConfiguration config)
     {
-        var secret = config["Jwt:Secret"] ?? throw new InvalidOperationException("JWT secret key is not configured.");
+        services.Configure<JwtOptions>(config.GetSection(JwtOptions.SectionName));
+
+        var jwt = config.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
+        var secret = jwt.Secret ?? throw new InvalidOperationException("JWT secret key is not configured.");
         var key = System.Text.Encoding.UTF8.GetBytes(secret);
-        var expireMinutes = config.GetValue("Jwt:ExpireMinutes", 60);
 
         services.AddAuthentication(options =>
         {

@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Moq;
 using Services;
 using Shared;
-using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 using FluentAssertions;
 
 namespace Tests.Auth;
@@ -13,7 +13,7 @@ public class PromoteTest
         SignInManager<IdentityUser> signInManager,
         RoleManager<IdentityRole> roleManager)
     {
-        return new AuthService(signInManager, roleManager, Mock.Of<IConfiguration>());
+        return new AuthService(signInManager, roleManager, Options.Create(new JwtOptions()));
     }
 
     [Fact]

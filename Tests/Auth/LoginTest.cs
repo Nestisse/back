@@ -4,7 +4,7 @@ using Dto.Auth;
 using Services;
 using Shared;
 using FluentAssertions;
-using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 
@@ -32,18 +32,16 @@ public class LoginTest
             .Setup(x => x.GetRolesAsync(user))
             .ReturnsAsync(new List<string> { Role.User.ToString(), Role.Admin.ToString() });
 
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-            { "Jwt:Secret", "bOJ3mlFet0amgxIhFYAmGnWphYq5M1UvjsCdlRVrNqY" },
-            { "Jwt:ExpireMinutes", "60" }
-            })
-            .Build();
+        var jwtOptions = Options.Create(new JwtOptions
+        {
+            Secret = "bOJ3mlFet0amgxIhFYAmGnWphYq5M1UvjsCdlRVrNqY",
+            ExpireMinutes = 60
+        });
 
         var authService = new AuthService(
             signInManagerMock.Object,
             roleManagerMock.Object,
-            configuration
+            jwtOptions
         );
 
         // Act
@@ -79,7 +77,7 @@ public class LoginTest
         var authService = new AuthService(
             signInManagerMock.Object,
             roleManagerMock.Object,
-            new ConfigurationBuilder().Build()
+            Options.Create(new JwtOptions())
         );
 
         var token = await authService.LoginAsync(new LoginDto { Username = "unknown", Password = "pwd" });
@@ -102,7 +100,7 @@ public class LoginTest
         var authService = new AuthService(
             signInManagerMock.Object,
             roleManagerMock.Object,
-            new ConfigurationBuilder().Build()
+            Options.Create(new JwtOptions())
         );
 
         var token = await authService.LoginAsync(new LoginDto { Username = "test", Password = "WrongPassword" });

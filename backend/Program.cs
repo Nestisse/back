@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.DataProtection;
+using Services;
 using backend.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -25,6 +26,8 @@ if (!useStubs)
         .AddIdentityConfig()
         .AddJwtAuth(builder.Configuration);
 }
+
+builder.Services.Configure<MatchingOptions>(builder.Configuration.GetSection(MatchingOptions.SectionName));
 
 builder.Services.AddAppServices(useStubs);
 

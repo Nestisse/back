@@ -1,8 +1,9 @@
 using Services;
 using Dto.Query;
 using StubEntities;
-using Microsoft.Extensions.Configuration;
+using Shared.Observability.Match;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace Tests;
 
@@ -14,7 +15,7 @@ public class TestMatching
     {
         var repository = new StubFingerprintRepository(GetCsvPath());
         var logger = NullLogger<MatchingService>.Instance;
-        _matchingService = new MatchingService(repository, logger);
+        _matchingService = new MatchingService(repository, logger, new NullMatchTelemetry(), Options.Create(new MatchingOptions()));
     }
 
     private static string GetCsvPath()
@@ -163,18 +164,16 @@ public class TestMatching
     {
         // Arrange: same query as close-scores test, but enable the golden override
         // so a strong absolute best score wins even when the ratio rule fails.
-        var config = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Matching:MinimumScore"] = "5",
-                ["Matching:MinimumWinnerRatio"] = "1.5",
-                ["Matching:GoldenMinimumScore"] = "10",
-            })
-            .Build();
+        var options = new MatchingOptions
+        {
+            MinimumScore = 5,
+            MinimumWinnerRatio = 1.5,
+            GoldenMinimumScore = 10,
+        };
 
         var repository = new StubFingerprintRepository(GetCsvPath());
         var logger = NullLogger<MatchingService>.Instance;
-        var sut = new MatchingService(repository, logger, telemetry: null, configuration: config);
+        var sut = new MatchingService(repository, logger, new NullMatchTelemetry(), Options.Create(options));
 
         var queryFingerprints = new List<QueryFingerprintDto>
         {

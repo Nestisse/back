@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
 using Moq;
@@ -21,7 +21,7 @@ public class RegisterTest
         userManagerMock.Setup(x => x.FindByNameAsync("test"))
                        .ReturnsAsync(new IdentityUser { UserName = "test" });
 
-        var authService = new AuthService(signInManagerMock.Object, roleManagerMock.Object, new ConfigurationBuilder().Build());
+        var authService = new AuthService(signInManagerMock.Object, roleManagerMock.Object, Options.Create(new JwtOptions()));
 
         var result = await authService.RegisterAsync(new RegisterDto
         {
@@ -44,7 +44,7 @@ public class RegisterTest
         userManagerMock.Setup(x => x.FindByNameAsync(It.IsAny<string>())).ReturnsAsync((IdentityUser?)null);
         roleManagerMock.Setup(x => x.RoleExistsAsync(Role.User.ToString())).ReturnsAsync(false);
 
-        var authService = new AuthService(signInManagerMock.Object, roleManagerMock.Object, new ConfigurationBuilder().Build());
+        var authService = new AuthService(signInManagerMock.Object, roleManagerMock.Object, Options.Create(new JwtOptions()));
 
         await authService.Invoking(s => s.RegisterAsync(new RegisterDto
         {
@@ -68,7 +68,7 @@ public class RegisterTest
         userManagerMock.Setup(x => x.CreateAsync(It.IsAny<IdentityUser>(), It.IsAny<string>()))
                        .ReturnsAsync(IdentityResult.Failed(new IdentityError { Description = "Creation failed" }));
 
-        var authService = new AuthService(signInManagerMock.Object, roleManagerMock.Object, new ConfigurationBuilder().Build());
+        var authService = new AuthService(signInManagerMock.Object, roleManagerMock.Object, Options.Create(new JwtOptions()));
 
         var result = await authService.RegisterAsync(new RegisterDto
         {
@@ -97,7 +97,7 @@ public class RegisterTest
         userManagerMock.Setup(x => x.AddToRoleAsync(It.IsAny<IdentityUser>(), Role.User.ToString()))
                        .ReturnsAsync(IdentityResult.Failed(new IdentityError { Description = "Role assignment failed" }));
 
-        var authService = new AuthService(signInManagerMock.Object, roleManagerMock.Object, new ConfigurationBuilder().Build());
+        var authService = new AuthService(signInManagerMock.Object, roleManagerMock.Object, Options.Create(new JwtOptions()));
 
         var result = await authService.RegisterAsync(new RegisterDto
         {

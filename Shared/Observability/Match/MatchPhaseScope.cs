@@ -7,7 +7,7 @@ internal sealed class MatchPhaseScope : IMatchPhaseScope
     private readonly MatchTelemetry _telemetry;
     private readonly Stopwatch _stopwatch = Stopwatch.StartNew();
     private readonly string _phase;
-    private string _outcome = MatchOutcomes.PhaseOk;
+    private string _outcome = PhaseOutcomes.Ok;
     private bool _disposed;
 
     internal MatchPhaseScope(MatchTelemetry telemetry, string phase)
