@@ -17,6 +17,7 @@ public static class OpenTelemetryExtension
 
         if (string.IsNullOrWhiteSpace(endpoint))
         {
+            builder.Services.AddSingleton<IMatchTelemetry, NullMatchTelemetry>();
             return builder;
         }
 

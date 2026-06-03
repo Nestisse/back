@@ -20,14 +20,14 @@ public class MusicController : ControllerBase
     private readonly MusicService _musicService;
     private readonly MusicCreationService _musicCreationService;
     private readonly IMatcher<MatchQueryDto> _matcher;
-    private readonly IMatchTelemetry? _telemetry;
+    private readonly IMatchTelemetry _telemetry;
 
     public MusicController(
         IMusicRepository<MusicDto> musicRepository,
         MusicService musicService,
         MusicCreationService musicCreationService,
         IMatcher<MatchQueryDto> matcher,
-        IMatchTelemetry? telemetry,
+        IMatchTelemetry telemetry,
         ILogger<MusicController> logger)
     {
         _musicRepository = musicRepository;
@@ -49,7 +49,7 @@ public class MusicController : ControllerBase
             int? matchId = await _matcher.FindBestMatch(query);
             if (matchId == null)
             {
-                _telemetry?.RecordRequest(MatchOutcomes.HttpNotFound);
+                _telemetry.RecordRequest(MatchOutcomes.HttpNotFound);
                 return NotFound();
             }
 
@@ -59,16 +59,16 @@ public class MusicController : ControllerBase
                 _logger.LogWarning(
                     "Match found with ID {MatchId}, but no corresponding music found in repository.",
                     matchId.Value);
-                _telemetry?.RecordRequest(MatchOutcomes.HttpOrphanMatch);
+                _telemetry.RecordRequest(MatchOutcomes.HttpOrphanMatch);
                 return NotFound();
             }
 
-            _telemetry?.RecordRequest(MatchOutcomes.HttpSuccess);
+            _telemetry.RecordRequest(MatchOutcomes.HttpSuccess);
             return Ok(music);
         }
         catch (Exception ex)
         {
-            _telemetry?.RecordRequest(MatchOutcomes.HttpError);
+            _telemetry.RecordRequest(MatchOutcomes.HttpError);
             _logger.LogError(
                 "An error occurred while processing the match request : {Message}",
                 ex.Message);
@@ -80,13 +80,13 @@ public class MusicController : ControllerBase
 
     private async Task<MusicDto?> LoadResultMusicAsync(int musicId)
     {
-        using var phase = _telemetry?.TrackPhase(MatchPhases.LoadResultMusic);
-        phase?.Activity?.SetTag("match.music_id", musicId);
+        using var phase = _telemetry.TrackPhase(MatchPhases.LoadResultMusic);
+        phase.Activity?.SetTag("match.music_id", musicId);
 
         var music = await _musicRepository.GetById(musicId);
 
-        phase?.Activity?.SetTag("match.result_found", music != null);
-        phase?.SetOutcome(music != null ? MatchOutcomes.PhaseOk : MatchOutcomes.PhaseNotFound);
+        phase.Activity?.SetTag("match.result_found", music != null);
+        phase.SetOutcome(music != null ? MatchOutcomes.PhaseOk : MatchOutcomes.PhaseNotFound);
         return music;
     }
 
