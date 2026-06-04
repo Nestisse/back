@@ -1,50 +1,20 @@
 using Entities;
 using FluentAssertions;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Repositories;
 
 namespace Tests;
 
-/// <summary>
-/// Integration tests for <see cref="MusicRepository.DeleteAsync"/> against SQLite in memory
-/// with FK ON DELETE CASCADE on Fingerprints (same as InitialMigrations on PostgreSQL).
-/// </summary>
 public class MusicRepositoryDeleteTests : IDisposable
 {
-    private readonly SqliteConnection _connection;
+    private readonly Microsoft.Data.Sqlite.SqliteConnection _connection;
     private readonly AppDB _db;
     private readonly MusicRepository _repository;
 
     public MusicRepositoryDeleteTests()
     {
-        _connection = new SqliteConnection("Data Source=:memory:;Foreign Keys=True");
-        _connection.Open();
-
-        var options = new DbContextOptionsBuilder<AppDB>()
-            .UseSqlite(_connection)
-            .Options;
-
-        _db = new CascadeTestAppDb(options);
-        _db.Database.EnsureCreated();
+        (_connection, _db) = SqliteCatalogTestDb.Create();
         _repository = new MusicRepository(_db);
-    }
-
-    /// <summary>
-    /// Mirrors production FK: Fingerprints.MusicId → Musics.Id with ON DELETE CASCADE.
-    /// </summary>
-    private sealed class CascadeTestAppDb(DbContextOptions<AppDB> options) : AppDB(options)
-    {
-        protected override void OnModelCreating(ModelBuilder builder)
-        {
-            base.OnModelCreating(builder);
-
-            builder.Entity<FingerprintEntity>()
-                .HasOne(f => f.Music)
-                .WithMany()
-                .HasForeignKey(f => f.MusicId)
-                .OnDelete(DeleteBehavior.Cascade);
-        }
     }
 
     [Fact]
@@ -84,6 +54,40 @@ public class MusicRepositoryDeleteTests : IDisposable
 
         (await _db.Musics.FindAsync(music.Id)).Should().BeNull();
         (await _db.Fingerprints.CountAsync(f => f.MusicId == music.Id)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_PrunesFeaturingOnlyArtist()
+    {
+        var mainArtist = new ArtistEntity { Name = "Main" };
+        var guest = new ArtistEntity { Name = "Guest" };
+        _db.Artists.AddRange(mainArtist, guest);
+        await _db.SaveChangesAsync();
+
+        var album = new AlbumEntity
+        {
+            Title = "LP",
+            ArtistId = mainArtist.Id,
+            CoverImageUrl = "",
+            ReleaseYear = 2024,
+        };
+        _db.Albums.Add(album);
+        await _db.SaveChangesAsync();
+
+        var music = new MusicEntity
+        {
+            Title = "Feat Track",
+            Duration = 90,
+            AlbumId = album.Id,
+            FeaturingArtists = [guest],
+        };
+        _db.Musics.Add(music);
+        await _db.SaveChangesAsync();
+
+        await _repository.DeleteAsync(music.Id);
+
+        (await _db.Artists.AsNoTracking().AnyAsync(a => a.Id == guest.Id)).Should().BeFalse();
+        (await _db.Artists.AsNoTracking().AnyAsync(a => a.Id == mainArtist.Id)).Should().BeTrue();
     }
 
     [Fact]

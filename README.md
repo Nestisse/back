@@ -170,6 +170,11 @@ python3 tools/generate_stub_data_from_samples.py \
 
 **Note importante** : ces fichiers nourrissent les **stubs en mémoire** et servent aussi au service `db-seed-app-data` quand `SEED_APP_DATA_FROM_CSV=true`.
 
+## Catalogue — suppressions en cascade et artistes orphelins
+
+- **EF** : `Artist` → `Albums` → `Musics` → `Fingerprints` en `[DeleteBehavior(Cascade)]` sur les navigations ; `AppDB` ne garde que l’extension `citext`, le many-to-many et l’index fingerprint `INCLUDE`.
+- **PostgreSQL** : triggers `zzazzam_prune_orphan_artists` (migration `CatalogOrphanArtistTriggers`) suppriment un artiste s’il n’a plus d’album ni de feat (`MusicFeaturingArtists`).
+
 ## Migrations EF Core
 
 Cible : projet `Entities`, context `AppDB`, projet de démarrage `backend`.

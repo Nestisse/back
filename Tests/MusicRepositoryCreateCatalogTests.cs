@@ -1,6 +1,5 @@
 using Entities;
 using FluentAssertions;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Repositories;
 using Shared;
@@ -9,54 +8,14 @@ namespace Tests;
 
 public class MusicRepositoryCreateCatalogTests : IDisposable
 {
-    private readonly SqliteConnection _connection;
+    private readonly Microsoft.Data.Sqlite.SqliteConnection _connection;
     private readonly AppDB _db;
     private readonly MusicRepository _repository;
 
     public MusicRepositoryCreateCatalogTests()
     {
-        _connection = new SqliteConnection("Data Source=:memory:;Foreign Keys=True");
-        _connection.Open();
-
-        var options = new DbContextOptionsBuilder<AppDB>()
-            .UseSqlite(_connection)
-            .Options;
-
-        _db = new CatalogTestAppDb(options);
-        _db.Database.EnsureCreated();
+        (_connection, _db) = SqliteCatalogTestDb.Create();
         _repository = new MusicRepository(_db);
-    }
-
-    private sealed class CatalogTestAppDb(DbContextOptions<AppDB> options) : AppDB(options)
-    {
-        protected override void OnModelCreating(ModelBuilder builder)
-        {
-            base.OnModelCreating(builder);
-
-            builder.Entity<MusicEntity>()
-                .HasOne(m => m.Album)
-                .WithMany(a => a.Musics)
-                .HasForeignKey(m => m.AlbumId)
-                .OnDelete(DeleteBehavior.Cascade);
-
-            builder.Entity<FingerprintEntity>()
-                .HasOne(f => f.Music)
-                .WithMany()
-                .HasForeignKey(f => f.MusicId)
-                .OnDelete(DeleteBehavior.Cascade);
-
-            builder.Entity<ArtistEntity>()
-                .HasIndex(a => a.Name)
-                .IsUnique();
-
-            builder.Entity<AlbumEntity>()
-                .HasIndex(a => new { a.ArtistId, a.Title })
-                .IsUnique();
-
-            builder.Entity<MusicEntity>()
-                .HasIndex(m => new { m.AlbumId, m.Title })
-                .IsUnique();
-        }
     }
 
     [Fact]
@@ -118,6 +77,7 @@ public class MusicRepositoryCreateCatalogTests : IDisposable
 
         await act.Should().ThrowAsync<InvalidOperationException>();
         (await _db.Fingerprints.CountAsync()).Should().Be(0);
+        (await _db.Artists.CountAsync()).Should().Be(1);
     }
 
     [Fact]
@@ -147,6 +107,39 @@ public class MusicRepositoryCreateCatalogTests : IDisposable
         (await _db.Artists.CountAsync(a => a.Name == "Laylow")).Should().Be(1);
         (await _db.Albums.CountAsync(a => a.Title == "Raw")).Should().Be(1);
         (await _db.Musics.CountAsync(m => m.AlbumId == first.AlbumId)).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task CreateCatalogAsync_WhenTransactionFails_DoesNotLeaveOrphanArtist()
+    {
+        var artist = new ArtistEntity { Name = "A" };
+        _db.Artists.Add(artist);
+        await _db.SaveChangesAsync();
+
+        var album = new AlbumEntity
+        {
+            Title = "LP",
+            ArtistId = artist.Id,
+            CoverImageUrl = "",
+            ReleaseYear = 2020,
+        };
+        _db.Albums.Add(album);
+        await _db.SaveChangesAsync();
+
+        _db.Musics.Add(new MusicEntity { Title = "Same", Duration = 60, AlbumId = album.Id });
+        await _db.SaveChangesAsync();
+
+        var act = () => _repository.CreateCatalogAsync(new MusicCatalogCreate
+        {
+            Title = "Same",
+            Duration = 120,
+            AlbumTitle = "LP",
+            MainArtistName = "A",
+            Fingerprints = [new FingerprintCreateData { Token = 1, AnchorTime = 0 }],
+        });
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
+        (await _db.Artists.CountAsync()).Should().Be(1);
     }
 
     public void Dispose()

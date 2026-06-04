@@ -6,6 +6,7 @@ namespace Repositories;
 
 /// <summary>
 /// Per-request artist cache: accent-insensitive lookup and canonical spelling upgrade.
+/// Does not call SaveChanges; the caller's transaction owns persistence.
 /// </summary>
 public sealed class ArtistLookupCache
 {
@@ -23,38 +24,21 @@ public sealed class ArtistLookupCache
         var key = ArtistCanonical.LookupKey(name);
         if (_byKey.TryGetValue(key, out var cached))
         {
-            await UpgradeDisplayNameAsync(db, cached, name);
+            UpgradeDisplayName(cached, name);
             return cached;
         }
 
         await EnsureIndexAsync(db);
         if (_byKey.TryGetValue(key, out cached))
         {
-            await UpgradeDisplayNameAsync(db, cached, name);
+            UpgradeDisplayName(cached, name);
             return cached;
         }
 
         var artist = new ArtistEntity { Name = name };
         await db.Artists.AddAsync(artist);
-
-        try
-        {
-            await db.SaveChangesAsync();
-            _byKey[key] = artist;
-            return artist;
-        }
-        catch (DbUpdateException ex) when (DbUniqueViolation.Is(ex))
-        {
-            db.Entry(artist).State = EntityState.Detached;
-            await EnsureIndexAsync(db, forceReload: true);
-            if (_byKey.TryGetValue(key, out cached))
-            {
-                await UpgradeDisplayNameAsync(db, cached, name);
-                return cached;
-            }
-
-            throw;
-        }
+        _byKey[key] = artist;
+        return artist;
     }
 
     private async Task EnsureIndexAsync(AppDB db, bool forceReload = false)
@@ -84,24 +68,14 @@ public sealed class ArtistLookupCache
         }
 
         _indexLoaded = true;
-        if (db.ChangeTracker.HasChanges())
-        {
-            await db.SaveChangesAsync();
-        }
     }
 
-    private static async Task UpgradeDisplayNameAsync(
-        AppDB db,
-        ArtistEntity artist,
-        string candidateName)
+    private static void UpgradeDisplayName(ArtistEntity artist, string candidateName)
     {
         var canonical = ArtistCanonical.PickCanonicalName(artist.Name, candidateName);
-        if (canonical == artist.Name)
+        if (canonical != artist.Name)
         {
-            return;
+            artist.Name = canonical;
         }
-
-        artist.Name = canonical;
-        await db.SaveChangesAsync();
     }
 }

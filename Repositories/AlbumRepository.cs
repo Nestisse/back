@@ -246,24 +246,8 @@ public class AlbumRepository : GenericRepository<AlbumEntity>, IAlbumRepository<
             return false;
         }
 
-        var artistId = album.ArtistId;
-        var keepArtist =
-            await db.Albums.AnyAsync(a => a.ArtistId == artistId && a.Id != id)
-            || await db.Musics.AnyAsync(m =>
-                m.AlbumId != id && m.FeaturingArtists.Any(a => a.Id == artistId));
-
-        // Musics, Fingerprints, and MusicFeaturingArtists for this album: FK CASCADE on delete.
+        // Musics, fingerprints, featuring links: FK CASCADE. Orphan artists: DB triggers (see CatalogOrphanArtistTriggerSql).
         Set.Remove(album);
-
-        if (!keepArtist)
-        {
-            var artist = await db.Artists.FindAsync(artistId);
-            if (artist != null)
-            {
-                db.Artists.Remove(artist);
-            }
-        }
-
         await Context.SaveChangesAsync();
         return true;
     }

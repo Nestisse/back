@@ -73,13 +73,13 @@ public class MusicRepository : GenericRepository<MusicEntity>, IMusicPersistence
                 ? title
                 : create.AlbumTitle.Trim();
 
-            var mainArtistName = create.MainArtistName.Trim();
+            var (parsedMainArtist, extraFromMain) = CompositeMainArtist.Parse(create.MainArtistName);
             var featuringNames = FeaturingArtistNames.Normalize(
-                mainArtistName,
-                create.FeaturingArtistNames);
+                parsedMainArtist,
+                create.FeaturingArtistNames?.Concat(extraFromMain) ?? extraFromMain);
 
             var artistCache = new ArtistLookupCache();
-            var mainArtist = await artistCache.GetOrCreateAsync(db, mainArtistName);
+            var mainArtist = await artistCache.GetOrCreateAsync(db, parsedMainArtist);
             var album = await GetOrCreateAlbumAsync(
                 db,
                 albumTitle,

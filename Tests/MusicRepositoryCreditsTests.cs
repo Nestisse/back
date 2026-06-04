@@ -1,6 +1,5 @@
 using Entities;
 using FluentAssertions;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Repositories;
 using Shared;
@@ -9,58 +8,18 @@ namespace Tests;
 
 public class MusicRepositoryCreditsTests : IDisposable
 {
-    private readonly SqliteConnection _connection;
+    private readonly Microsoft.Data.Sqlite.SqliteConnection _connection;
     private readonly AppDB _db;
     private readonly MusicRepository _repository;
 
     public MusicRepositoryCreditsTests()
     {
-        _connection = new SqliteConnection("Data Source=:memory:;Foreign Keys=True");
-        _connection.Open();
-
-        var options = new DbContextOptionsBuilder<AppDB>()
-            .UseSqlite(_connection)
-            .Options;
-
-        _db = new CatalogTestAppDb(options);
-        _db.Database.EnsureCreated();
+        (_connection, _db) = SqliteCatalogTestDb.Create();
         _repository = new MusicRepository(_db);
     }
 
-    private sealed class CatalogTestAppDb(DbContextOptions<AppDB> options) : AppDB(options)
-    {
-        protected override void OnModelCreating(ModelBuilder builder)
-        {
-            base.OnModelCreating(builder);
-
-            builder.Entity<MusicEntity>()
-                .HasOne(m => m.Album)
-                .WithMany(a => a.Musics)
-                .HasForeignKey(m => m.AlbumId)
-                .OnDelete(DeleteBehavior.Cascade);
-
-            builder.Entity<FingerprintEntity>()
-                .HasOne(f => f.Music)
-                .WithMany()
-                .HasForeignKey(f => f.MusicId)
-                .OnDelete(DeleteBehavior.Cascade);
-
-            builder.Entity<ArtistEntity>()
-                .HasIndex(a => a.Name)
-                .IsUnique();
-
-            builder.Entity<AlbumEntity>()
-                .HasIndex(a => new { a.ArtistId, a.Title })
-                .IsUnique();
-
-            builder.Entity<MusicEntity>()
-                .HasIndex(m => new { m.AlbumId, m.Title })
-                .IsUnique();
-        }
-    }
-
     [Fact]
-    public async Task CreateCatalogAsync_KeepsMainArtistLiteralFromRequest()
+    public async Task CreateCatalogAsync_SplitsCommaSeparatedMainArtist()
     {
         var created = await _repository.CreateCatalogAsync(new MusicCatalogCreate
         {
@@ -73,8 +32,10 @@ public class MusicRepositoryCreditsTests : IDisposable
         });
 
         created.Should().NotBeNull();
-        created!.Album!.Artist!.Name.Should().Be("Vald, Vladimir Cauchemar, TODIEFOR");
-        created.FeaturingArtists.Should().BeEmpty();
+        created!.Album!.Artist!.Name.Should().Be("Vald");
+        created.FeaturingArtists.Select(a => a.Name)
+            .Should()
+            .BeEquivalentTo(["Vladimir Cauchemar", "TODIEFOR"]);
     }
 
     [Fact]

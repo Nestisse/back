@@ -17,8 +17,7 @@ public class AppDB : IdentityDbContext<IdentityUser, IdentityRole, string>
     {
         base.OnModelCreating(builder);
 
-        // Ensure case-insensitive uniqueness for catalog naming in Postgres.
-        // Requires a migration to run: CREATE EXTENSION IF NOT EXISTS citext;
+        // Postgres-only: case-insensitive catalog text (see [Column(TypeName = "citext")] on entities).
         builder.HasPostgresExtension("citext");
 
         builder.Entity<MusicEntity>()
@@ -26,30 +25,7 @@ public class AppDB : IdentityDbContext<IdentityUser, IdentityRole, string>
             .WithMany(a => a.FeaturedOnMusics)
             .UsingEntity(j => j.ToTable("MusicFeaturingArtists"));
 
-        builder.Entity<ArtistEntity>()
-            .Property(a => a.Name)
-            .HasColumnType("citext");
-
-        builder.Entity<ArtistEntity>()
-            .HasIndex(a => a.Name)
-            .IsUnique();
-
-        builder.Entity<AlbumEntity>()
-            .Property(a => a.Title)
-            .HasColumnType("citext");
-
-        builder.Entity<AlbumEntity>()
-            .HasIndex(a => new { a.ArtistId, a.Title })
-            .IsUnique();
-
-        builder.Entity<MusicEntity>()
-            .Property(m => m.Title)
-            .HasColumnType("citext");
-
-        builder.Entity<MusicEntity>()
-            .HasIndex(m => new { m.AlbumId, m.Title })
-            .IsUnique();
-
+        // INCLUDE columns have no data-annotation equivalent on Npgsql.
         builder.Entity<FingerprintEntity>()
             .HasIndex(f => f.Token)
             .IncludeProperties(f => new { f.MusicId, f.AnchorTime });

@@ -1,6 +1,6 @@
-using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using Microsoft.EntityFrameworkCore;
 
 namespace Entities;
 
@@ -16,5 +16,6 @@ public class FingerprintEntity
     [ForeignKey(nameof(Music))]
     public int MusicId { get; set; }
 
+    [DeleteBehavior(DeleteBehavior.Cascade)]
     public MusicEntity? Music { get; set; }
 }
