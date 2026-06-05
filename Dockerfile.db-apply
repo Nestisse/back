@@ -1,7 +1,5 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine
+FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS build
 WORKDIR /app
-
-RUN apk add --no-cache krb5-libs
 
 COPY *slnx ./
 COPY dotnet-tools.json ./
@@ -19,4 +17,17 @@ RUN dotnet tool restore
 
 COPY . ./
 
-ENTRYPOINT ["sh", "-c", "Stub__Enabled=false dotnet tool run dotnet-ef database update --startup-project backend --context AppDB --project Entities"]
+ENV Stub__Enabled=false
+RUN dotnet tool run dotnet-ef migrations bundle \
+    --startup-project backend \
+    --project Entities \
+    --context AppDB \
+    -o /out/efbundle
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS runtime
+WORKDIR /app
+RUN apk add --no-cache krb5-libs
+
+COPY --from=build /out/efbundle ./
+
+ENTRYPOINT ["./efbundle"]
