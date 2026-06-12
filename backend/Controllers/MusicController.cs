@@ -6,8 +6,10 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Services;
+using Services.Matching;
 using Shared;
 using Shared.Observability.Match;
+using Shared.Session;
 
 namespace backend.Controllers;
 
@@ -19,51 +21,80 @@ public class MusicController : ControllerBase
     private readonly IMusicRepository<MusicDto> _musicRepository;
     private readonly MusicService _musicService;
     private readonly MusicCreationService _musicCreationService;
-    private readonly IMatcher<MatchQueryDto> _matcher;
+    private readonly IBatchMatchingService _batchMatchingService;
     private readonly IMatchTelemetry _telemetry;
+    private readonly ISessionStore _sessionStore;
 
     public MusicController(
         IMusicRepository<MusicDto> musicRepository,
         MusicService musicService,
         MusicCreationService musicCreationService,
-        IMatcher<MatchQueryDto> matcher,
+        IBatchMatchingService batchMatchingService,
         IMatchTelemetry telemetry,
-        ILogger<MusicController> logger)
+        ILogger<MusicController> logger,
+        ISessionStore sessionStore)
     {
         _musicRepository = musicRepository;
         _musicService = musicService;
         _musicCreationService = musicCreationService;
-        _matcher = matcher;
+        _batchMatchingService = batchMatchingService;
         _telemetry = telemetry;
         _logger = logger;
+        _sessionStore = sessionStore;
     }
 
     [HttpPost("match")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status410Gone)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-    public async Task<ActionResult<MusicDto?>> MatchMusic([FromBody] MatchQueryDto query)
+    public async Task<ActionResult<MatchingSessionBatchDto>> MatchMusic([FromBody] MatchQueryDto query)
     {
         try
         {
-            int? matchId = await _matcher.FindBestMatch(query);
-            if (matchId == null)
+            var sessionId = query.SessionId ?? _sessionStore.CreateSession();
+            if (query.SessionId.HasValue && !_sessionStore.SessionExists(sessionId))
+                throw new KeyNotFoundException("Session not found");
+
+            var result = await _batchMatchingService.ProcessBatch(sessionId, query.Fingerprints);
+
+            if (result.Status == MatchingSessionBatchDtoStatus.Failed)
             {
-                _telemetry.RecordRequest(HttpOutcomes.NotFound);
-                return NotFound();
-            }
-            MusicDto? music = await LoadResultMusicAsync(matchId.Value);
-            if (music == null)
-            {
-                _logger.LogWarning(
-                    "Match found with ID {MatchId}, but no corresponding music found in repository.",
-                    matchId.Value);
-                _telemetry.RecordRequest(HttpOutcomes.OrphanMatch);
-                return NotFound();
+                _telemetry.RecordRequest(HttpOutcomes.Error);
+                return StatusCode(
+                    StatusCodes.Status410Gone,
+                    new { Error = "Matching session is no longer active." });
             }
 
-            _telemetry.RecordRequest(HttpOutcomes.Success);
-            return Ok(music);
+            if (result.Status == MatchingSessionBatchDtoStatus.Success && result.MatchedMusicId.HasValue)
+            {
+                var music = await LoadResultMusicAsync(result.MatchedMusicId.Value);
+                if (music == null)
+                {
+                    _telemetry.RecordRequest(HttpOutcomes.OrphanMatch);
+                    _logger.LogWarning(
+                        "Match found with ID {MatchId}, but no corresponding music found in repository.",
+                        result.MatchedMusicId.Value);
+                    return UnprocessableEntity(new { Error = "Match found but corresponding music not found." });
+                }
+                result.Music = music;
+                _telemetry.RecordRequest(HttpOutcomes.Success);
+            }
+
+            return Ok(result);
+        }
+        catch (InvalidOperationException ex)
+        {
+            _telemetry.RecordRequest(HttpOutcomes.Error);
+            _logger.LogWarning("Matching failed: {Message}", ex.Message);
+            return UnprocessableEntity(new { Error = ex.Message });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            _telemetry.RecordRequest(HttpOutcomes.Error);
+            _logger.LogWarning("Matching session not found: {Message}", ex.Message);
+            return NotFound(new { Error = ex.Message });
         }
         catch (Exception ex)
         {
@@ -87,6 +118,35 @@ public class MusicController : ControllerBase
         phase.Activity?.SetTag("match.result_found", music != null);
         phase.SetOutcome(music != null ? PhaseOutcomes.Ok : PhaseOutcomes.NotFound);
         return music;
+    }
+
+    [HttpPost("match/{sessionId}/cancel")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+    public ActionResult<object> CancelMatchSession(Guid sessionId)
+    {
+        try
+        {
+            if (!_sessionStore.CancelSession(sessionId))
+            {
+                return NotFound(new { error = "Session not found or already ended." });
+            }
+
+            return Ok(new
+            {
+                sessionId,
+                status = SessionStatus.Cancelled.ToString().ToLowerInvariant()
+            });
+        }
+        catch (Exception ex)
+        {
+            _telemetry.RecordRequest(HttpOutcomes.Error);
+            _logger.LogError("Error closing session: {Message}", ex.Message);
+            return StatusCode(
+                StatusCodes.Status500InternalServerError,
+                "An error occurred while closing the session.");
+        }
     }
 
     [HttpGet("{id}")]

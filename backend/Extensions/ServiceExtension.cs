@@ -1,12 +1,13 @@
 using Entities;
 using Services;
+using Services.Matching;
 using Dto.Auth;
 using Dto.Music;
-using Dto.Query;
 using Shared;
 using Mappings;
 using Repositories;
 using StubEntities;
+using Shared.Session;
 
 namespace backend.Extensions;
 
@@ -35,8 +36,12 @@ public static class ServicesExtensions
         services.AddScoped<IAlbumRepository<AlbumEntity, AlbumWithMusicsDto>>(sp =>
             sp.GetRequiredService<AlbumService>());
 
-        services.AddScoped<IMatcher<MatchQueryDto>>(sp =>
-            useStubs ? new StubMatcher() : ActivatorUtilities.CreateInstance<MatchingService>(sp));
+        // Matching services
+        services.AddSingleton<ISessionStore, MatchingSessionStore>();
+        services.AddSingleton<VoteBasedMatcher>();
+        services.AddSingleton<MatchRuleEvaluator>();
+        services.AddScoped<IBatchMatchingService, BatchMatchingOrchestrator>();
+        services.AddHostedService<MatchingSessionCleanupHostedService>();
 
         if (!useStubs)
         {

@@ -1,21 +1,29 @@
 using Services;
+using Services.Matching;
 using Dto.Query;
 using StubEntities;
 using Shared.Observability.Match;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Shared.Session;
 
 namespace Tests;
 
 public class TestMatching
 {
-    private readonly MatchingService _matchingService;
+    private readonly BatchMatchingOrchestrator _orchestrator;
+    private readonly MatchingSessionStore _sessionStore;
+    private static readonly MatchingOptions DefaultOptions = new()
+    {
+        MinimumScore = 5,
+        MinimumWinnerRatio = 1.5,
+        GoldenMinimumScore = 50
+    };
 
     public TestMatching()
     {
-        var repository = new StubFingerprintRepository(GetCsvPath());
-        var logger = NullLogger<MatchingService>.Instance;
-        _matchingService = new MatchingService(repository, logger, new NullMatchTelemetry(), Options.Create(new MatchingOptions()));
+        _sessionStore = new MatchingSessionStore(NullLogger<MatchingSessionStore>.Instance);
+        _orchestrator = CreateOrchestrator(_sessionStore, DefaultOptions);
     }
 
     private static string GetCsvPath()
@@ -23,209 +31,323 @@ public class TestMatching
         return Path.Combine(AppContext.BaseDirectory, "TestData", "fingerprints", "matching_dataset.csv");
     }
 
+    private static BatchMatchingOrchestrator CreateOrchestrator(
+        MatchingSessionStore sessionStore,
+        MatchingOptions options)
+    {
+        return new BatchMatchingOrchestrator(
+            new StubFingerprintRepository(GetCsvPath()),
+            sessionStore,
+            new VoteBasedMatcher(),
+            new MatchRuleEvaluator(NullLogger<MatchRuleEvaluator>.Instance, Options.Create(options)),
+            new NullMatchTelemetry(),
+            NullLogger<BatchMatchingOrchestrator>.Instance);
+    }
+
+    private Guid CreateSessionId() => _sessionStore.CreateSession();
+
     [Fact]
     public async Task FindBestMatch_WithMatchingFingerprints_ReturnsCorrectMusicId()
     {
-        // Arrange
-        var queryFingerprints = new List<QueryFingerprintDto>
-        {
-            new QueryFingerprintDto { Token = 1001, AnchorTime = 100 },
-            new QueryFingerprintDto { Token = 1002, AnchorTime = 200 },
-            new QueryFingerprintDto { Token = 1003, AnchorTime = 300 },
-            new QueryFingerprintDto { Token = 1004, AnchorTime = 400 },
-            new QueryFingerprintDto { Token = 1005, AnchorTime = 500 }
-        };
+        var sessionId = CreateSessionId();
+        var result = await _orchestrator.ProcessBatch(sessionId,
+        [
+            new () { Token = 1001, AnchorTime = 100 },
+            new () { Token = 1002, AnchorTime = 200 },
+            new () { Token = 1003, AnchorTime = 300 },
+            new () { Token = 1004, AnchorTime = 400 },
+            new () { Token = 1005, AnchorTime = 500 }
+        ]);
 
-        var query = new MatchQueryDto { Fingerprints = queryFingerprints };
-
-        // Act
-        var result = await _matchingService.FindBestMatch(query);
-
-        // Assert
-        Assert.Equal(42, result);
+        Assert.Equal(MatchingSessionBatchDtoStatus.Success, result.Status);
+        Assert.Equal(42, result.MatchedMusicId);
     }
 
     [Fact]
-    public async Task FindBestMatch_WithNoMatches_ReturnsNull()
+    public async Task FindBestMatch_WithNoMatches_ReturnsPending()
     {
-        // Arrange
-        var queryFingerprints = new List<QueryFingerprintDto>
-        {
-            new QueryFingerprintDto { Token = 5001, AnchorTime = 100 }
-        };
+        var sessionId = CreateSessionId();
+        var result = await _orchestrator.ProcessBatch(sessionId,
+            [new () { Token = 5001, AnchorTime = 100 }]);
 
-        var query = new MatchQueryDto { Fingerprints = queryFingerprints };
+        Assert.Equal(MatchingSessionBatchDtoStatus.Pending, result.Status);
+        Assert.Null(result.MatchedMusicId);
+    }
 
-        // Act
-        var result = await _matchingService.FindBestMatch(query);
+    [Fact]
+    public async Task FindBestMatch_WithNoDbCandidates_ReturnsPending()
+    {
+        var sessionId = CreateSessionId();
+        var result = await _orchestrator.ProcessBatch(sessionId,
+            [new () { Token = 9999999, AnchorTime = 100 }]);
 
-        // Assert
-        Assert.Null(result);
+        Assert.Equal(MatchingSessionBatchDtoStatus.Pending, result.Status);
+        Assert.Null(result.MatchedMusicId);
     }
 
     [Fact]
     public async Task FindBestMatch_WithSingleCandidateMusic_ReturnsCandidateMusicId()
     {
-        // Arrange
-        var queryFingerprints = new List<QueryFingerprintDto>
-        {
-            new QueryFingerprintDto { Token = 2001, AnchorTime = 100 },
-            new QueryFingerprintDto { Token = 2002, AnchorTime = 200 },
-            new QueryFingerprintDto { Token = 2003, AnchorTime = 300 },
-            new QueryFingerprintDto { Token = 2004, AnchorTime = 400 },
-            new QueryFingerprintDto { Token = 2005, AnchorTime = 500 }
-        };
+        var sessionId = CreateSessionId();
+        var result = await _orchestrator.ProcessBatch(sessionId,
+        [
+            new () { Token = 2001, AnchorTime = 100 },
+            new () { Token = 2002, AnchorTime = 200 },
+            new () { Token = 2003, AnchorTime = 300 },
+            new () { Token = 2004, AnchorTime = 400 },
+            new () { Token = 2005, AnchorTime = 500 }
+        ]);
 
-        var query = new MatchQueryDto { Fingerprints = queryFingerprints };
-
-        // Act
-        var result = await _matchingService.FindBestMatch(query);
-
-        // Assert
-        Assert.Equal(99, result);
+        Assert.Equal(MatchingSessionBatchDtoStatus.Success, result.Status);
+        Assert.Equal(99, result.MatchedMusicId);
     }
 
     [Fact]
     public async Task FindBestMatch_WithMultipleMusicIds_ReturnsHighestMatchCount()
     {
-        // Arrange
-        var queryFingerprints = new List<QueryFingerprintDto>
-        {
-            new QueryFingerprintDto { Token = 3001, AnchorTime = 100 },
-            new QueryFingerprintDto { Token = 3002, AnchorTime = 200 },
-            new QueryFingerprintDto { Token = 3003, AnchorTime = 300 },
-            new QueryFingerprintDto { Token = 3004, AnchorTime = 400 },
-            new QueryFingerprintDto { Token = 3005, AnchorTime = 500 },
-            new QueryFingerprintDto { Token = 3006, AnchorTime = 600 }
-        };
+        var sessionId = CreateSessionId();
+        var result = await _orchestrator.ProcessBatch(sessionId,
+        [
+            new () { Token = 3001, AnchorTime = 100 },
+            new () { Token = 3002, AnchorTime = 200 },
+            new () { Token = 3003, AnchorTime = 300 },
+            new () { Token = 3004, AnchorTime = 400 },
+            new () { Token = 3005, AnchorTime = 500 },
+            new () { Token = 3006, AnchorTime = 600 }
+        ]);
 
-        var query = new MatchQueryDto { Fingerprints = queryFingerprints };
-
-        // Act
-        var result = await _matchingService.FindBestMatch(query);
-
-        // Assert
-        Assert.Equal(10, result);
+        Assert.Equal(MatchingSessionBatchDtoStatus.Success, result.Status);
+        Assert.Equal(10, result.MatchedMusicId);
     }
 
     [Fact]
     public async Task FindBestMatch_WithExactlyMinimumMatches_ReturnsCorrectMusicId()
     {
-        // Arrange - MIN_MATCH_COUNT is 5
-        var queryFingerprints = new List<QueryFingerprintDto>
-        {
-            new QueryFingerprintDto { Token = 4001, AnchorTime = 100 },
-            new QueryFingerprintDto { Token = 4002, AnchorTime = 200 },
-            new QueryFingerprintDto { Token = 4003, AnchorTime = 300 },
-            new QueryFingerprintDto { Token = 4004, AnchorTime = 400 },
-            new QueryFingerprintDto { Token = 4005, AnchorTime = 500 }
-        };
+        var sessionId = CreateSessionId();
+        var result = await _orchestrator.ProcessBatch(sessionId,
+        [
+            new () { Token = 4001, AnchorTime = 100 },
+            new () { Token = 4002, AnchorTime = 200 },
+            new () { Token = 4003, AnchorTime = 300 },
+            new () { Token = 4004, AnchorTime = 400 },
+            new () { Token = 4005, AnchorTime = 500 }
+        ]);
 
-        var query = new MatchQueryDto { Fingerprints = queryFingerprints };
-
-        // Act
-        var result = await _matchingService.FindBestMatch(query);
-
-        // Assert
-        Assert.Equal(55, result);
+        Assert.Equal(MatchingSessionBatchDtoStatus.Success, result.Status);
+        Assert.Equal(55, result.MatchedMusicId);
     }
 
     [Fact]
-    public async Task FindBestMatch_WithSharedFingerprintsAndCloseScores_ReturnsNull()
+    public async Task FindBestMatch_WithSharedFingerprintsAndCloseScores_ReturnsPending()
     {
-        // Arrange: same tokens present on 2 musics with close scores.
-        var queryFingerprints = new List<QueryFingerprintDto>
-        {
-            new QueryFingerprintDto { Token = 7101, AnchorTime = 100 },
-            new QueryFingerprintDto { Token = 7102, AnchorTime = 200 },
-            new QueryFingerprintDto { Token = 7103, AnchorTime = 300 },
-            new QueryFingerprintDto { Token = 7104, AnchorTime = 400 },
-            new QueryFingerprintDto { Token = 7105, AnchorTime = 500 },
-            new QueryFingerprintDto { Token = 7106, AnchorTime = 600 },
-            new QueryFingerprintDto { Token = 7107, AnchorTime = 700 },
-            new QueryFingerprintDto { Token = 7108, AnchorTime = 800 },
-            new QueryFingerprintDto { Token = 7109, AnchorTime = 900 },
-            new QueryFingerprintDto { Token = 7110, AnchorTime = 1000 },
-            new QueryFingerprintDto { Token = 7111, AnchorTime = 1100 },
-            new QueryFingerprintDto { Token = 7112, AnchorTime = 1200 }
-        };
+        var sessionId = CreateSessionId();
+        var result = await _orchestrator.ProcessBatch(sessionId,
+        [
+            new () { Token = 7101, AnchorTime = 100 },
+            new () { Token = 7102, AnchorTime = 200 },
+            new () { Token = 7103, AnchorTime = 300 },
+            new () { Token = 7104, AnchorTime = 400 },
+            new () { Token = 7105, AnchorTime = 500 },
+            new () { Token = 7106, AnchorTime = 600 },
+            new () { Token = 7107, AnchorTime = 700 },
+            new () { Token = 7108, AnchorTime = 800 },
+            new () { Token = 7109, AnchorTime = 900 },
+            new () { Token = 7110, AnchorTime = 1000 },
+            new () { Token = 7111, AnchorTime = 1100 },
+            new () { Token = 7112, AnchorTime = 1200 }
+        ]);
 
-        var query = new MatchQueryDto { Fingerprints = queryFingerprints };
-
-        // Act
-        var result = await _matchingService.FindBestMatch(query);
-
-        // Assert — scores trop proches : ratio gagnant / second < MinimumWinnerRatio
-        Assert.Null(result);
+        Assert.Equal(MatchingSessionBatchDtoStatus.Pending, result.Status);
+        Assert.Null(result.MatchedMusicId);
     }
 
     [Fact]
     public async Task FindBestMatch_WithSharedFingerprintsAndCloseScores_WithGoldenOverride_ReturnsBestMatch()
     {
-        // Arrange: same query as close-scores test, but enable the golden override
-        // so a strong absolute best score wins even when the ratio rule fails.
-        var options = new MatchingOptions
+        var sessionStore = new MatchingSessionStore(NullLogger<MatchingSessionStore>.Instance);
+        var sut = CreateOrchestrator(sessionStore, new MatchingOptions
         {
             MinimumScore = 5,
             MinimumWinnerRatio = 1.5,
-            GoldenMinimumScore = 10,
-        };
+            GoldenMinimumScore = 10
+        });
 
-        var repository = new StubFingerprintRepository(GetCsvPath());
-        var logger = NullLogger<MatchingService>.Instance;
-        var sut = new MatchingService(repository, logger, new NullMatchTelemetry(), Options.Create(options));
+        var sessionId = sessionStore.CreateSession();
+        var result = await sut.ProcessBatch(sessionId,
+        [
+            new () { Token = 7101, AnchorTime = 100 },
+            new () { Token = 7102, AnchorTime = 200 },
+            new () { Token = 7103, AnchorTime = 300 },
+            new () { Token = 7104, AnchorTime = 400 },
+            new () { Token = 7105, AnchorTime = 500 },
+            new () { Token = 7106, AnchorTime = 600 },
+            new () { Token = 7107, AnchorTime = 700 },
+            new () { Token = 7108, AnchorTime = 800 },
+            new () { Token = 7109, AnchorTime = 900 },
+            new () { Token = 7110, AnchorTime = 1000 },
+            new () { Token = 7111, AnchorTime = 1100 },
+            new () { Token = 7112, AnchorTime = 1200 }
+        ]);
 
-        var queryFingerprints = new List<QueryFingerprintDto>
-        {
-            new QueryFingerprintDto { Token = 7101, AnchorTime = 100 },
-            new QueryFingerprintDto { Token = 7102, AnchorTime = 200 },
-            new QueryFingerprintDto { Token = 7103, AnchorTime = 300 },
-            new QueryFingerprintDto { Token = 7104, AnchorTime = 400 },
-            new QueryFingerprintDto { Token = 7105, AnchorTime = 500 },
-            new QueryFingerprintDto { Token = 7106, AnchorTime = 600 },
-            new QueryFingerprintDto { Token = 7107, AnchorTime = 700 },
-            new QueryFingerprintDto { Token = 7108, AnchorTime = 800 },
-            new QueryFingerprintDto { Token = 7109, AnchorTime = 900 },
-            new QueryFingerprintDto { Token = 7110, AnchorTime = 1000 },
-            new QueryFingerprintDto { Token = 7111, AnchorTime = 1100 },
-            new QueryFingerprintDto { Token = 7112, AnchorTime = 1200 }
-        };
-
-        var query = new MatchQueryDto { Fingerprints = queryFingerprints };
-
-        // Act
-        var result = await sut.FindBestMatch(query);
-
-        // Assert: should accept best match even if ratio is not respected
-        Assert.NotNull(result);
+        Assert.Equal(MatchingSessionBatchDtoStatus.Success, result.Status);
+        Assert.NotNull(result.MatchedMusicId);
     }
 
     [Fact]
     public async Task FindBestMatch_WithSharedFingerprintsAndDominantWinner_ReturnsWinnerMusicId()
     {
-        // Arrange: same tokens present on 2 musics but clear winner (12 vs 7 => ratio > 1.5)
-        var queryFingerprints = new List<QueryFingerprintDto>
+        var sessionId = CreateSessionId();
+        var result = await _orchestrator.ProcessBatch(sessionId,
+        [
+            new () { Token = 7201, AnchorTime = 100 },
+            new () { Token = 7202, AnchorTime = 200 },
+            new () { Token = 7203, AnchorTime = 300 },
+            new () { Token = 7204, AnchorTime = 400 },
+            new () { Token = 7205, AnchorTime = 500 },
+            new () { Token = 7206, AnchorTime = 600 },
+            new () { Token = 7207, AnchorTime = 700 },
+            new () { Token = 7208, AnchorTime = 800 },
+            new () { Token = 7209, AnchorTime = 900 },
+            new () { Token = 7210, AnchorTime = 1000 },
+            new () { Token = 7211, AnchorTime = 1100 },
+            new () { Token = 7212, AnchorTime = 1200 }
+        ]);
+
+        Assert.Equal(MatchingSessionBatchDtoStatus.Success, result.Status);
+        Assert.Equal(71, result.MatchedMusicId);
+    }
+
+    [Fact]
+    public async Task FindBestMatch_Batch_WithNotEnoughFingerprints_ReturnsPending()
+    {
+        var sessionStore = new MatchingSessionStore(NullLogger<MatchingSessionStore>.Instance);
+        var sut = CreateOrchestrator(sessionStore, new MatchingOptions
         {
-            new QueryFingerprintDto { Token = 7201, AnchorTime = 100 },
-            new QueryFingerprintDto { Token = 7202, AnchorTime = 200 },
-            new QueryFingerprintDto { Token = 7203, AnchorTime = 300 },
-            new QueryFingerprintDto { Token = 7204, AnchorTime = 400 },
-            new QueryFingerprintDto { Token = 7205, AnchorTime = 500 },
-            new QueryFingerprintDto { Token = 7206, AnchorTime = 600 },
-            new QueryFingerprintDto { Token = 7207, AnchorTime = 700 },
-            new QueryFingerprintDto { Token = 7208, AnchorTime = 800 },
-            new QueryFingerprintDto { Token = 7209, AnchorTime = 900 },
-            new QueryFingerprintDto { Token = 7210, AnchorTime = 1000 },
-            new QueryFingerprintDto { Token = 7211, AnchorTime = 1100 },
-            new QueryFingerprintDto { Token = 7212, AnchorTime = 1200 }
+            MinimumScore = 50,
+            MinimumWinnerRatio = 1.5,
+            GoldenMinimumScore = 50
+        });
+
+        var sessionId = sessionStore.CreateSession();
+        var batches = new[]
+        {
+            new List<QueryFingerprintDto>
+            {
+                new () { Token = 1001, AnchorTime = 100 },
+                new () { Token = 1002, AnchorTime = 200 },
+                new () { Token = 1003, AnchorTime = 300 },
+            },
+            new List<QueryFingerprintDto>
+            {
+                new () { Token = 1001, AnchorTime = 100 },
+                new () { Token = 1002, AnchorTime = 200 },
+            },
+            new List<QueryFingerprintDto>
+            {
+                new () { Token = 1001, AnchorTime = 100 },
+                new () { Token = 1002, AnchorTime = 200 },
+            },
         };
 
-        var query = new MatchQueryDto { Fingerprints = queryFingerprints };
+        MatchingSessionBatchDto? result = null;
+        foreach (var batch in batches)
+        {
+            result = await sut.ProcessBatch(sessionId, batch);
+        }
 
-        // Act
-        var result = await _matchingService.FindBestMatch(query);
+        Assert.Equal(MatchingSessionBatchDtoStatus.Pending, result?.Status);
+        Assert.Null(result?.MatchedMusicId);
+    }
 
-        // Assert
-        Assert.Equal(71, result);
+    [Fact]
+    public async Task FindBestMatch_Batch_WithExpiredSession_ReturnsFailed()
+    {
+        var sessionStore = new MatchingSessionStore(NullLogger<MatchingSessionStore>.Instance);
+        var sut = CreateOrchestrator(sessionStore, DefaultOptions);
+        var cleanupOptions = new MatchingSessionCleanupOptions
+        {
+            MaxSessionAgeSeconds = 1,
+            MaxSessionAgeClosedSeconds = 5,
+            CleanupIntervalSeconds = 30
+        };
+
+        var sessionId = sessionStore.CreateSession();
+
+        await sut.ProcessBatch(sessionId, [new () { Token = 1001, AnchorTime = 100 }]);
+
+        await Task.Delay(TimeSpan.FromSeconds(2));
+
+        var toExpire = sessionStore.GetSessions(TimeSpan.FromSeconds(cleanupOptions.MaxSessionAgeSeconds));
+        foreach (var id in toExpire)
+            sessionStore.MarkSessionExpired(id);
+
+        var result = await sut.ProcessBatch(sessionId,
+        [
+            new() { Token = 1001, AnchorTime = 100 },
+            new () { Token = 1002, AnchorTime = 200 },
+            new () { Token = 1003, AnchorTime = 300 },
+            new () { Token = 1004, AnchorTime = 400 },
+            new () { Token = 1005, AnchorTime = 500 },
+        ]);
+
+        Assert.True(sessionStore.IsSessionTerminal(sessionId));
+        Assert.Equal(sessionId, result?.SessionId);
+        Assert.Equal(MatchingSessionBatchDtoStatus.Failed, result?.Status);
+    }
+
+    [Fact]
+    public async Task FindBestMatch_Batch_FindsMusicOnlyAfterFourthBatch()
+    {
+        var sessionStore = new MatchingSessionStore(NullLogger<MatchingSessionStore>.Instance);
+        var sut = CreateOrchestrator(sessionStore, new MatchingOptions
+        {
+            MinimumScore = 10,
+            MinimumWinnerRatio = 1.5,
+            GoldenMinimumScore = 50
+        });
+
+        var sessionId = sessionStore.CreateSession();
+        var batches = new[]
+        {
+            new List<QueryFingerprintDto>
+            {
+                new () { Token = 7201, AnchorTime = 100 },
+                new () { Token = 7202, AnchorTime = 200 },
+                new () { Token = 7203, AnchorTime = 300 },
+            },
+            new List<QueryFingerprintDto>
+            {
+                new () { Token = 7204, AnchorTime = 400 },
+                new () { Token = 7205, AnchorTime = 500 },
+                new () { Token = 7206, AnchorTime = 600 },
+            },
+            new List<QueryFingerprintDto>
+            {
+                new () { Token = 7207, AnchorTime = 700 },
+                new () { Token = 7208, AnchorTime = 800 },
+                new () { Token = 7209, AnchorTime = 900 },
+            },
+            new List<QueryFingerprintDto>
+            {
+                new () { Token = 7210, AnchorTime = 1000 },
+                new () { Token = 7211, AnchorTime = 1100 },
+                new () { Token = 7212, AnchorTime = 1200 },
+            },
+        };
+
+        MatchingSessionBatchDto? result = null;
+        for (var i = 0; i < batches.Length; i++)
+        {
+            result = await sut.ProcessBatch(sessionId, batches[i]);
+
+            if (i < batches.Length - 1)
+            {
+                Assert.Equal(MatchingSessionBatchDtoStatus.Pending, result?.Status);
+                Assert.Null(result?.MatchedMusicId);
+            }
+        }
+
+        Assert.Equal(MatchingSessionBatchDtoStatus.Success, result?.Status);
+        Assert.Equal(71, result?.MatchedMusicId);
     }
 }
