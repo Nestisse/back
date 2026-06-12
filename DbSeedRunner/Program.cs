@@ -1,4 +1,5 @@
 using Entities;
+using Entities.Triggers;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using NpgsqlTypes;
@@ -194,10 +195,9 @@ internal static class Program
             """
             DROP INDEX IF EXISTS "IX_FingerprintMatchIndex_Token";
             SELECT zzazzam_rebuild_fingerprint_match_index();
-            CREATE INDEX "IX_FingerprintMatchIndex_Token"
-                ON "FingerprintMatchIndex" ("Token")
-                INCLUDE ("MusicId", "AnchorTime");
             """);
+        await db.Database.ExecuteSqlRawAsync(
+            FingerprintMatchIndexTriggerSql.CreateTokenIndexSql);
         Console.WriteLine("Fingerprint match index rebuilt.");
 
         var total = await ExecuteScalarAsync(

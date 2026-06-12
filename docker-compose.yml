@@ -1,6 +1,14 @@
 services:
   postgres:
     image: postgres:16-alpine
+    command:
+      - postgres
+      - -c
+      - max_wal_size=4GB
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - maintenance_work_mem=512MB
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -17,7 +25,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 1500M
+          memory: 4G
 
   db-apply-migrations:
     image: registry.isima.fr/zzazzam/db-apply-migrations:latest
