@@ -144,7 +144,7 @@ default:
 "🚀 Deploy production webhook":
   stage: "🚀 Deploy"
   image: curlimages/curl:latest
-  # needs: [] — ne pas attendre les pushes Harbor ; lancer après au moins un « 🔖 Push … » si besoin.
+  # needs: [] - ne pas attendre les pushes Harbor ; lancer après au moins un « 🔖 Push … » si besoin.
   needs: []
   variables:
     DEPLOY_WEBHOOK_URL: https://webhooks.hucode.fr/hooks/deploy-zzazzam

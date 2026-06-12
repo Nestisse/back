@@ -1,4 +1,4 @@
-# Backend — API music / fingerprints
+# Backend - API music / fingerprints
 
 API ASP.NET Core (API REST) avec PostgreSQL, identité JWT, et endpoint de matching de fingerprints audio.
 
@@ -61,20 +61,23 @@ Quand `OTEL_EXPORTER_OTLP_ENDPOINT` est défini (voir `docker-compose.observabil
 
 Les spans DB proviennent uniquement de Npgsql (niveau driver). L’instrumentation EF Core n’est pas activée pour éviter des spans qui se chevaucheraient sur une même requête. Les logs EF (`Database.Command`) restent complémentaires en dev.
 
-### Matching (`MatchingService`)
+### Matching (`BatchMatchingOrchestrator`)
 
-Définir dans `appsettings*.json` (ou équivalent environnement : `Matching__MinimumScore`, `Matching__MinimumWinnerRatio`) :
+Définir dans `appsettings*.json` (ou équivalent environnement : `Matching__MinimumScore`, etc.) :
 
-| Clé                           | Rôle                                                                                                                                                                           |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Matching:MinimumScore`       | Score minimum du meilleur candidat ; en dessous, retour `null` (défaut : 5)                                                                                                    |
-| `Matching:MinimumWinnerRatio` | Le meilleur score doit être au moins ce multiple du second meilleur ; sinon retour `null` (défaut : 1.5). Si aucune autre musique n’a de score : acceptation sur le seuil seul |
+| Clé | Rôle |
+| --- | --- |
+| `Matching:MinimumScore` | Score cumulé minimum avant évaluation des règles d’acceptation (défaut : 5) |
+| `Matching:MinimumWinnerRatio` | Ratio gagnant / second requis pour accepter le match (défaut : 1.5) |
+| `Matching:GoldenMinimumScore` | Accepte le match même si le ratio est insuffisant (défaut : 50) |
+
+`POST /api/music/match` accepte un `sessionId` optionnel dans le body (`MatchQueryDto`) pour enchaîner les batches. Réponse : `{ sessionId, status, music? }` - pas de score intermédiaire exposé au client.
 
 La fonction C++ équivalente est `match_passes_acceptance` dans `fingerprint-cpp-lib/include/fingerprint/match.hpp`.
 
 ## Lancer avec Docker
 
-**Développement** (`docker-compose.dev.yml`) — build local, volumes séparés, Swagger en `Development` :
+**Développement** (`docker-compose.dev.yml`) - build local, volumes séparés, Swagger en `Development` :
 
 ```bash
 docker compose -f docker-compose.dev.yml --env-file .env up --build
@@ -90,7 +93,7 @@ Le service `postgres` a un healthcheck, puis la chaîne de bootstrap s’exécut
 - `db-seed-app-data` seed les données métier (artists/albums/musics/fingerprints)
 - `shazzamaleykum_backend` démarre ensuite et seed uniquement l’Identity (roles/admin)
 
-**Production** (`docker-compose.yml`) — image registry, volumes distincts de ceux du dev.
+**Production** (`docker-compose.yml`) - image registry, volumes distincts de ceux du dev.
 
 ```bash
 docker compose --env-file .env up -d
@@ -130,8 +133,8 @@ Configurer la chaîne Postgres ou définir `STUB_ENABLED=true` sans base réelle
 
 Contrôlé par `Stub:Enabled` (env `STUB__Enabled` / `STUB_ENABLED`).
 
-- **Stub (`true`)** : données musiques/albums/artistes/fingerprints depuis `StubEntities/Data/**/*.csv`. Le matcher stub (`StubMatcher`) est aléatoire ; pour tester le matching, privilégier le mode sans stub.
-- **Réel (`false`)** : migrations EF via `db-apply-migrations`, seed app data via `db-seed-app-data`, seed Identity (roles/admin) côté backend, repositories EF, JWT, matching basé sur `MatchingService`.
+- **Stub (`true`)** : données musiques/albums/artistes/fingerprints depuis `StubEntities/Data/**/*.csv`, même pipeline batch que en prod (`BatchMatchingOrchestrator`).
+- **Réel (`false`)** : migrations EF via `db-apply-migrations`, seed app data via `db-seed-app-data`, seed Identity (roles/admin) côté backend, repositories EF, JWT.
 
 ## Données stub CSV (`StubEntities/Data`)
 
@@ -170,7 +173,7 @@ python3 tools/generate_stub_data_from_samples.py \
 
 **Note importante** : ces fichiers nourrissent les **stubs en mémoire** et servent aussi au service `db-seed-app-data` quand `SEED_APP_DATA_FROM_CSV=true`.
 
-## Catalogue — suppressions en cascade et artistes orphelins
+## Catalogue - suppressions en cascade et artistes orphelins
 
 - **EF** : `Artist` → `Albums` → `Musics` → `Fingerprints` en `[DeleteBehavior(Cascade)]` sur les navigations ; `AppDB` ne garde que l’extension `citext`, le many-to-many et l’index fingerprint `INCLUDE`.
 - **PostgreSQL** : triggers `zzazzam_prune_orphan_artists` (migration `CatalogOrphanArtistTriggers`) suppriment un artiste s’il n’a plus d’album ni de feat (`MusicFeaturingArtists`).

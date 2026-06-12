@@ -29,4 +29,6 @@ public static class RuleOutcomes
     public const string BelowMinRatio = "below_min_ratio";
     public const string GoldenMatch = "golden_match";
     public const string Found = "found";
+    public const string Accumulating = "accumulating";
+    public const string SessionClosed = "session_closed";
 }

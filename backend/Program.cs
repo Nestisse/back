@@ -28,6 +28,8 @@ if (!useStubs)
 }
 
 builder.Services.Configure<MatchingOptions>(builder.Configuration.GetSection(MatchingOptions.SectionName));
+builder.Services.Configure<MatchingSessionCleanupOptions>(
+    builder.Configuration.GetSection(MatchingSessionCleanupOptions.SectionName));
 
 builder.Services.AddAppServices(useStubs);
 
