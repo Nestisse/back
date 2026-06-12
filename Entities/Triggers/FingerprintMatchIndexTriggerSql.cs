@@ -1,0 +1,76 @@
+namespace Entities.Triggers;
+
+/// <summary>
+/// Keeps <c>FingerprintMatchIndex</c> in sync with <c>Fingerprints</c> and <c>BlacklistedTokens</c>.
+/// One statement per migration <c>Sql()</c> call.
+/// </summary>
+public static class FingerprintMatchIndexTriggerSql
+{
+    public static readonly string[] PostgreSqlUp =
+    [
+        """
+        CREATE OR REPLACE FUNCTION zzazzam_sync_fingerprint_to_match_index()
+        RETURNS trigger
+        LANGUAGE plpgsql
+        AS $zzazzam$
+        BEGIN
+            IF NOT EXISTS (
+                SELECT 1 FROM "BlacklistedTokens" b WHERE b."Token" = NEW."Token") THEN
+                INSERT INTO "FingerprintMatchIndex" ("MusicId", "Token", "AnchorTime")
+                VALUES (NEW."MusicId", NEW."Token", NEW."AnchorTime")
+                ON CONFLICT DO NOTHING;
+            END IF;
+            RETURN NEW;
+        END;
+        $zzazzam$
+        """,
+        """
+        CREATE OR REPLACE FUNCTION zzazzam_purge_blacklisted_token_from_match_index()
+        RETURNS trigger
+        LANGUAGE plpgsql
+        AS $zzazzam$
+        BEGIN
+            DELETE FROM "FingerprintMatchIndex" WHERE "Token" = NEW."Token";
+            RETURN NEW;
+        END;
+        $zzazzam$
+        """,
+        """
+        CREATE OR REPLACE FUNCTION zzazzam_rebuild_fingerprint_match_index()
+        RETURNS void
+        LANGUAGE sql
+        AS $zzazzam$
+            TRUNCATE "FingerprintMatchIndex";
+            INSERT INTO "FingerprintMatchIndex" ("MusicId", "Token", "AnchorTime")
+            SELECT f."MusicId", f."Token", f."AnchorTime"
+            FROM "Fingerprints" f
+            WHERE NOT EXISTS (
+                SELECT 1 FROM "BlacklistedTokens" b WHERE b."Token" = f."Token");
+        $zzazzam$
+        """,
+        """
+        CREATE TRIGGER trg_fingerprints_sync_match_index
+        AFTER INSERT ON "Fingerprints"
+        FOR EACH ROW
+        EXECUTE FUNCTION zzazzam_sync_fingerprint_to_match_index()
+        """,
+        """
+        CREATE TRIGGER trg_blacklisted_tokens_purge_match_index
+        AFTER INSERT ON "BlacklistedTokens"
+        FOR EACH ROW
+        EXECUTE FUNCTION zzazzam_purge_blacklisted_token_from_match_index()
+        """,
+        """
+        SELECT zzazzam_rebuild_fingerprint_match_index()
+        """,
+    ];
+
+    public static readonly string[] PostgreSqlDown =
+    [
+        """DROP TRIGGER IF EXISTS trg_blacklisted_tokens_purge_match_index ON "BlacklistedTokens";""",
+        """DROP TRIGGER IF EXISTS trg_fingerprints_sync_match_index ON "Fingerprints";""",
+        """DROP FUNCTION IF EXISTS zzazzam_rebuild_fingerprint_match_index();""",
+        """DROP FUNCTION IF EXISTS zzazzam_purge_blacklisted_token_from_match_index();""",
+        """DROP FUNCTION IF EXISTS zzazzam_sync_fingerprint_to_match_index();""",
+    ];
+}

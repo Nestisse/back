@@ -189,7 +189,10 @@ internal static class Program
             throw;
         }
 
-        Console.WriteLine("Fingerprint seed completed.");
+        Console.WriteLine("Fingerprint seed completed. Rebuilding match index...");
+        await db.Database.ExecuteSqlRawAsync(
+            """SELECT zzazzam_rebuild_fingerprint_match_index()""");
+        Console.WriteLine("Fingerprint match index rebuilt.");
 
         var total = await ExecuteScalarAsync(
             connection,

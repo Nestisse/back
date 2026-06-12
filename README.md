@@ -65,6 +65,7 @@ Les spans DB proviennent uniquement de Npgsql (niveau driver). L’instrumentati
 
 Définir dans `appsettings*.json` (ou équivalent environnement : `Matching__MinimumScore`, etc.) :
 
+
 | Clé | Rôle |
 | --- | --- |
 | `Matching:MinimumScore` | Score cumulé minimum avant évaluation des règles d’acceptation (défaut : 5) |
@@ -72,6 +73,13 @@ Définir dans `appsettings*.json` (ou équivalent environnement : `Matching__M
 | `Matching:GoldenMinimumScore` | Accepte le match même si le ratio est insuffisant (défaut : 50) |
 
 `POST /api/music/match` accepte un `sessionId` optionnel dans le body (`MatchQueryDto`) pour enchaîner les batches. Réponse : `{ sessionId, status, music? }` - pas de score intermédiaire exposé au client.
+
+Les fingerprints restent tous dans `Fingerprints` (archive). Le matching lit uniquement `FingerprintMatchIndex`, une table d’index chaud synchronisée par triggers PostgreSQL :
+
+- `INSERT` sur `Fingerprints` → copie dans l’index si le token n’est pas blacklisté
+- `INSERT` sur `BlacklistedTokens` → purge de l’index pour ce token
+
+`FingerprintBlacklistDetectionHostedService` détecte périodiquement les tokens présents dans trop de musiques distinctes (`FingerprintBlacklist:MinDistinctMusicCount`, défaut 100) et les insère dans `BlacklistedTokens`.
 
 La fonction C++ équivalente est `match_passes_acceptance` dans `fingerprint-cpp-lib/include/fingerprint/match.hpp`.
 

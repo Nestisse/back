@@ -91,6 +91,22 @@ namespace Entities.Migrations
                     b.ToTable("Artists");
                 });
 
+            modelBuilder.Entity("Entities.BlacklistedTokenEntity", b =>
+                {
+                    b.Property<long>("Token")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("DetectedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("MusicCount")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Token");
+
+                    b.ToTable("BlacklistedTokens");
+                });
+
             modelBuilder.Entity("Entities.FingerprintEntity", b =>
                 {
                     b.Property<int>("MusicId")
@@ -109,6 +125,26 @@ namespace Entities.Migrations
                     NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("Token"), new[] { "MusicId", "AnchorTime" });
 
                     b.ToTable("Fingerprints");
+                });
+
+            modelBuilder.Entity("Entities.FingerprintMatchIndexEntity", b =>
+                {
+                    b.Property<int>("MusicId")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("Token")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("AnchorTime")
+                        .HasColumnType("integer");
+
+                    b.HasKey("MusicId", "Token", "AnchorTime");
+
+                    b.HasIndex("Token");
+
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("Token"), new[] { "MusicId", "AnchorTime" });
+
+                    b.ToTable("FingerprintMatchIndex");
                 });
 
             modelBuilder.Entity("Entities.MusicEntity", b =>
@@ -361,6 +397,17 @@ namespace Entities.Migrations
                 });
 
             modelBuilder.Entity("Entities.FingerprintEntity", b =>
+                {
+                    b.HasOne("Entities.MusicEntity", "Music")
+                        .WithMany()
+                        .HasForeignKey("MusicId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Music");
+                });
+
+            modelBuilder.Entity("Entities.FingerprintMatchIndexEntity", b =>
                 {
                     b.HasOne("Entities.MusicEntity", "Music")
                         .WithMany()
