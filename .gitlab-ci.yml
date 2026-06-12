@@ -64,23 +64,10 @@ default:
   needs:
     - "🧪 Test backend"
   rules:
-    - if: '$CI_COMMIT_BRANCH == "master" && $FORCE_DOCKER_PUSH == "true"'
-      when: manual
     - if: '$CI_COMMIT_BRANCH == "master"'
-      changes:
-        - backend/**/*
-        - StubEntities/**/*
-        - Services/**/*
-        - Repositories/**/*
-        - Dto/**/*
-        - Shared/**/*
-        - Entities/**/*
-        - Mappings/**/*
-        - Dockerfile
-        - backend.slnx
       when: manual
   script:
-    - echo "📦 Build & push backend (code modifié)"
+    - echo "📦 Build & push backend"
     - docker build -f Dockerfile -t "$HARBOR_HOST/$HARBOR_PROJECT/backend:latest" .
     - docker tag "$HARBOR_HOST/$HARBOR_PROJECT/backend:latest" "$HARBOR_HOST/$HARBOR_PROJECT/backend:$CI_COMMIT_SHA"
     - docker push "$HARBOR_HOST/$HARBOR_PROJECT/backend:$CI_COMMIT_SHA"
@@ -92,24 +79,10 @@ default:
   needs:
     - "🧪 Test backend"
   rules:
-    - if: '$CI_COMMIT_BRANCH == "master" && $FORCE_DOCKER_PUSH == "true"'
-      when: manual
     - if: '$CI_COMMIT_BRANCH == "master"'
-      changes:
-        - Entities/**/*
-        - StubEntities/**/*
-        - backend/**/*
-        - Services/**/*
-        - Repositories/**/*
-        - Dto/**/*
-        - Shared/**/*
-        - Mappings/**/*
-        - Dockerfile.db-apply
-        - dotnet-tools.json
-        - backend.slnx
       when: manual
   script:
-    - echo "📦 Build & push db-apply-migrations (code modifié)"
+    - echo "📦 Build & push db-apply-migrations"
     - docker build -f Dockerfile.db-apply -t "$HARBOR_HOST/$HARBOR_PROJECT/db-apply-migrations:latest" .
     - docker tag "$HARBOR_HOST/$HARBOR_PROJECT/db-apply-migrations:latest" "$HARBOR_HOST/$HARBOR_PROJECT/db-apply-migrations:$CI_COMMIT_SHA"
     - docker push "$HARBOR_HOST/$HARBOR_PROJECT/db-apply-migrations:$CI_COMMIT_SHA"
@@ -121,20 +94,10 @@ default:
   needs:
     - "🧪 Test backend"
   rules:
-    - if: '$CI_COMMIT_BRANCH == "master" && $FORCE_DOCKER_PUSH == "true"'
-      when: manual
     - if: '$CI_COMMIT_BRANCH == "master"'
-      changes:
-        - DbSeedRunner/**/*
-        - Entities/**/*
-        - StubEntities/**/*
-        - Dto/**/*
-        - Shared/**/*
-        - Dockerfile.db-seed
-        - backend.slnx
       when: manual
   script:
-    - echo "📦 Build & push db-seed-app-data (code modifié)"
+    - echo "📦 Build & push db-seed-app-data"
     - docker build -f Dockerfile.db-seed -t "$HARBOR_HOST/$HARBOR_PROJECT/db-seed-app-data:latest" .
     - docker tag "$HARBOR_HOST/$HARBOR_PROJECT/db-seed-app-data:latest" "$HARBOR_HOST/$HARBOR_PROJECT/db-seed-app-data:$CI_COMMIT_SHA"
     - docker push "$HARBOR_HOST/$HARBOR_PROJECT/db-seed-app-data:$CI_COMMIT_SHA"
