@@ -38,6 +38,7 @@ Variables notables :
 | `SEED_APP_DATA_FROM_CSV`               | Active le service `db-seed-app-data` pour injecter les données métier depuis CSV                                     |
 | `SEED_FINGERPRINT_SQL_TIMEOUT_SECONDS` | Timeout SQL (s) du merge fingerprints dans `DbSeedRunner` (`0` = illimité)                                           |
 | `SEED_PARALLEL_FINGERPRINT_CSV`        | Parse les CSV fingerprints en parallèle pendant le seed (`true` par défaut en compose dev)                           |
+| `MIGRATION_COMMAND_TIMEOUT_SECONDS`    | Timeout SQL (s) de `db-apply-migrations` (`0` = illimité ; requis pour le backfill `FingerprintMatchIndex`)        |
 
 En dotnet, ces variables suivent aussi la convention ASP.NET : doubles underscores → sections (`Jwt__Secret` → `Jwt:Secret`).
 
@@ -74,7 +75,7 @@ Définir dans `appsettings*.json` (ou équivalent environnement : `Matching__M
 
 `POST /api/music/match` accepte un `sessionId` optionnel dans le body (`MatchQueryDto`) pour enchaîner les batches. Réponse : `{ sessionId, status, music? }` - pas de score intermédiaire exposé au client.
 
-Les fingerprints restent tous dans `Fingerprints` (archive). Le matching lit uniquement `FingerprintMatchIndex`, une table d’index chaud synchronisée par triggers PostgreSQL :
+Les fingerprints restent tous dans `Fingerprints` (archive). Le matching lit uniquement `FingerprintMatchIndex`, une table d’index chaud synchronisée par triggers PostgreSQL :
 
 - `INSERT` sur `Fingerprints` → copie dans l’index si le token n’est pas blacklisté
 - `INSERT` sur `BlacklistedTokens` → purge de l’index pour ce token

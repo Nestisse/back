@@ -191,7 +191,13 @@ internal static class Program
 
         Console.WriteLine("Fingerprint seed completed. Rebuilding match index...");
         await db.Database.ExecuteSqlRawAsync(
-            """SELECT zzazzam_rebuild_fingerprint_match_index()""");
+            """
+            DROP INDEX IF EXISTS "IX_FingerprintMatchIndex_Token";
+            SELECT zzazzam_rebuild_fingerprint_match_index();
+            CREATE INDEX "IX_FingerprintMatchIndex_Token"
+                ON "FingerprintMatchIndex" ("Token")
+                INCLUDE ("MusicId", "AnchorTime");
+            """);
         Console.WriteLine("Fingerprint match index rebuilt.");
 
         var total = await ExecuteScalarAsync(
