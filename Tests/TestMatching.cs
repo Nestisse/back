@@ -2,8 +2,10 @@ using Services;
 using Services.Matching;
 using Dto.Query;
 using StubEntities;
+using Shared;
 using Shared.Observability.Match;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using Shared.Session;
 
@@ -33,10 +35,12 @@ public class TestMatching
 
     private static BatchMatchingOrchestrator CreateOrchestrator(
         MatchingSessionStore sessionStore,
-        MatchingOptions options)
+        MatchingOptions options,
+        StubBlacklistedTokenRepository? blacklist = null)
     {
+        blacklist ??= new StubBlacklistedTokenRepository();
         return new BatchMatchingOrchestrator(
-            new StubFingerprintRepository(GetCsvPath()),
+            new StubFingerprintRepository(GetCsvPath(), blacklist),
             sessionStore,
             new VoteBasedMatcher(),
             new MatchRuleEvaluator(NullLogger<MatchRuleEvaluator>.Instance, Options.Create(options)),

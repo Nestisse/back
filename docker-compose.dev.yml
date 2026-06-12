@@ -67,6 +67,8 @@ services:
       Matching__MinimumScore: ${MATCHING_MINIMUM_SCORE}
       Matching__MinimumWinnerRatio: ${MATCHING_MINIMUM_WINNER_RATIO}
       Matching__GoldenMinimumScore: ${MATCHING_GOLDEN_MINIMUM_SCORE:-50}
+      FingerprintBlacklist__MinDistinctMusicCount: ${FINGERPRINT_BLACKLIST_MIN_DISTINCT_MUSIC_COUNT:-100}
+      FingerprintBlacklist__DetectionIntervalSeconds: ${FINGERPRINT_BLACKLIST_DETECTION_INTERVAL_SECONDS:-86400}
     depends_on:
       postgres:
         condition: service_healthy

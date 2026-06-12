@@ -25,8 +25,19 @@ public static class ServicesExtensions
         services.AddScoped<IMusicRepository<MusicDto>>(sp => sp.GetRequiredService<MusicService>());
         services.AddScoped<MusicCreationService>();
 
-        services.AddScoped<IFingerprintsRepository<FingerprintEntity>>(sp =>
-            useStubs ? new StubFingerprintRepository() : ActivatorUtilities.CreateInstance<FingerprintRepository>(sp));
+        if (useStubs)
+        {
+            services.AddSingleton<StubBlacklistedTokenRepository>();
+            services.AddScoped<IBlacklistedTokenRepository>(sp =>
+                sp.GetRequiredService<StubBlacklistedTokenRepository>());
+            services.AddScoped<IFingerprintsRepository<FingerprintEntity>>(sp =>
+                new StubFingerprintRepository(sp.GetRequiredService<StubBlacklistedTokenRepository>()));
+        }
+        else
+        {
+            services.AddScoped<IFingerprintsRepository<FingerprintEntity>, FingerprintRepository>();
+            services.AddScoped<IBlacklistedTokenRepository, BlacklistedTokenRepository>();
+        }
 
         services.AddScoped<IAlbumRepository<AlbumEntity>>(sp =>
             useStubs ? new StubAlbumRepository() : ActivatorUtilities.CreateInstance<AlbumRepository>(sp));
@@ -45,6 +56,7 @@ public static class ServicesExtensions
 
         if (!useStubs)
         {
+            services.AddHostedService<FingerprintBlacklistDetectionHostedService>();
             services.AddScoped<IAuthService<RegisterDto, LoginDto>, AuthService>();
         }
 

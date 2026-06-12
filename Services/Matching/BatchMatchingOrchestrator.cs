@@ -54,20 +54,20 @@ public sealed class BatchMatchingOrchestrator : IBatchMatchingService
 
         _logger.LogInformation("Start matching - query fingerprints: {FingerprintCount}", fingerprints.Count);
 
-        long[] queryHashes = CollectDistinctTokens(fingerprints);
-        if (queryHashes.Length == 0)
+        long[] distinctTokens = CollectDistinctTokens(fingerprints);
+        if (distinctTokens.Length == 0)
         {
             _logger.LogWarning("No distinct query tokens.");
             _telemetry.CompleteFind(findPhase, RuleOutcomes.EmptyQuery);
             return PendingResponse(sessionId);
         }
 
-        findPhase.Activity?.SetTag("match.query_fingerprint_count", queryHashes.Length);
+        findPhase.Activity?.SetTag("match.query_fingerprint_count", distinctTokens.Length);
 
         List<FingerprintEntity> dbFingerprints;
         using (var sqlPhase = _telemetry.TrackPhase(MatchPhases.LoadDbFingerprints))
         {
-            dbFingerprints = await _fingerprintsRepository.GetMatches(queryHashes);
+            dbFingerprints = await _fingerprintsRepository.GetMatches(distinctTokens);
             sqlPhase.Activity?.SetTag("match.db_candidate_count", dbFingerprints.Count);
         }
 

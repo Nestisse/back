@@ -7,6 +7,7 @@ namespace StubEntities;
 public class StubFingerprintRepository : IFingerprintsRepository<FingerprintEntity>
 {
     private readonly List<FingerprintEntity> _fingerprints;
+    private readonly StubBlacklistedTokenRepository? _blacklist;
     private const string FingerprintsFolder = "Fingerprints";
 
     private static string GetFingerprintsCsvDirectory()
@@ -14,8 +15,9 @@ public class StubFingerprintRepository : IFingerprintsRepository<FingerprintEnti
         return StubCsvPathResolver.ResolveCsvDirectory(FingerprintsFolder);
     }
 
-    public StubFingerprintRepository()
+    public StubFingerprintRepository(StubBlacklistedTokenRepository? blacklist = null)
     {
+        _blacklist = blacklist;
         var csvDirectory = GetFingerprintsCsvDirectory();
         var csvFiles = Directory
             .GetFiles(csvDirectory, "*.csv", SearchOption.TopDirectoryOnly)
@@ -27,14 +29,17 @@ public class StubFingerprintRepository : IFingerprintsRepository<FingerprintEnti
             .ToList();
     }
 
-    public StubFingerprintRepository(string csvPath)
+    public StubFingerprintRepository(string csvPath, StubBlacklistedTokenRepository? blacklist = null)
     {
+        _blacklist = blacklist;
         _fingerprints = LoadFromCsv(csvPath);
     }
 
     public Task<List<FingerprintEntity>> GetMatches(long[] hashes)
     {
-        var matches = _fingerprints.Where(f => hashes.Contains(f.Token)).ToList();
+        var blocked = _blacklist?.BlacklistedTokens;
+        var matches = _fingerprints.Where(f =>
+            hashes.Contains(f.Token) && (blocked == null || !blocked.Contains(f.Token))).ToList();
         return Task.FromResult(matches);
     }
 
@@ -47,12 +52,6 @@ public class StubFingerprintRepository : IFingerprintsRepository<FingerprintEnti
     public Task<bool> HasForMusicAsync(int musicId)
     {
         return Task.FromResult(_fingerprints.Any(f => f.MusicId == musicId));
-    }
-
-    public Task DeleteForMusicAsync(int musicId)
-    {
-        _fingerprints.RemoveAll(f => f.MusicId == musicId);
-        return Task.CompletedTask;
     }
 
     private static List<FingerprintEntity> LoadFromCsv(string csvPath)

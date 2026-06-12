@@ -7,6 +7,4 @@ public interface IFingerprintsRepository<TEntity> where TEntity : class
     Task InsertBatch(List<TEntity> fingerprints);
 
     Task<bool> HasForMusicAsync(int musicId);
-
-    Task DeleteForMusicAsync(int musicId);
 }
