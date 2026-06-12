@@ -12,6 +12,13 @@ namespace Tests;
 
 public class BlacklistedTokenFilterTests
 {
+    private static readonly MatchingOptions TestOptions = new()
+    {
+        MinimumScore = 5,
+        MinimumWinnerRatio = 1.5,
+        GoldenMinimumScore = 50,
+    };
+
     private static string GetCsvPath() =>
         Path.Combine(AppContext.BaseDirectory, "TestData", "fingerprints", "matching_dataset.csv");
 
@@ -42,7 +49,7 @@ public class BlacklistedTokenFilterTests
             new VoteBasedMatcher(),
             new MatchRuleEvaluator(
                 NullLogger<MatchRuleEvaluator>.Instance,
-                Options.Create(new MatchingOptions())),
+                Options.Create(TestOptions)),
             new NullMatchTelemetry(),
             NullLogger<BatchMatchingOrchestrator>.Instance);
 

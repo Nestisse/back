@@ -69,9 +69,9 @@ Définir dans `appsettings*.json` (ou équivalent environnement : `Matching__M
 
 | Clé | Rôle |
 | --- | --- |
-| `Matching:MinimumScore` | Score cumulé minimum avant évaluation des règles d’acceptation (défaut : 5) |
-| `Matching:MinimumWinnerRatio` | Ratio gagnant / second requis pour accepter le match (défaut : 1.5) |
-| `Matching:GoldenMinimumScore` | Accepte le match même si le ratio est insuffisant (défaut : 50) |
+| `Matching:MinimumScore` | Score cumulé minimum avant évaluation des règles d’acceptation (défaut : 50) |
+| `Matching:MinimumWinnerRatio` | Ratio gagnant / second requis pour accepter le match (défaut : 1.4) |
+| `Matching:GoldenMinimumScore` | Accepte le match même si le ratio est insuffisant (défaut : 90) |
 
 `POST /api/music/match` accepte un `sessionId` optionnel dans le body (`MatchQueryDto`) pour enchaîner les batches. Réponse : `{ sessionId, status, music? }` - pas de score intermédiaire exposé au client.
 

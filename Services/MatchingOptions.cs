@@ -10,11 +10,11 @@ public sealed class MatchingOptions
     public const string SectionName = "Matching";
 
     /// <summary>Minimum cumulative score required before evaluating acceptance rules.</summary>
-    public int MinimumScore { get; set; } = 5;
+    public int MinimumScore { get; set; } = 50;
 
     /// <summary>The best score must be at least this multiple of the runner-up score to be accepted.</summary>
-    public double MinimumWinnerRatio { get; set; } = 1.5;
+    public double MinimumWinnerRatio { get; set; } = 1.4;
 
     /// <summary>Accept the best match when this cumulative score is reached, even if the winner ratio is not satisfied.</summary>
-    public int GoldenMinimumScore { get; set; } = 50;
+    public int GoldenMinimumScore { get; set; } = 90;
 }
